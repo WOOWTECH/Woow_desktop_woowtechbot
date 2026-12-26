@@ -1,0 +1,134 @@
+# Build woowtechbot desktop for Ubuntu (x64, arm64) and macOS (Apple silicon, Intel) on every pull request and push.
+# Build only: the packages are uploaded as workflow artifacts, nothing is published. Signing secrets are used only when
+# the repository has them and the run is not from a fork; otherwise the Mac app is ad-hoc signed and not notarized.
+name: Build
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  # release.yml runs this same build for a version tag, then drafts the release from its artifacts.
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    name: Privacy and source checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: No internal host names, home paths or machine names
+        run: python3 scripts/check-internal-names.py
+      - name: No credentials
+        run: python3 scripts/check-secrets.py
+      - name: Patches match the lock files and give the recorded source tree
+        run: bash scripts/prepare-source.sh "$RUNNER_TEMP/src"
+
+  linux:
+    name: Ubuntu ${{ matrix.arch }} (AppImage, deb)
+    needs: checks
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+            steps: all-linux
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            steps: all-linux-arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Enable corepack (the pnpm version pinned by upstream's package.json)
+        run: corepack enable
+      - name: Packaging tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends desktop-file-utils squashfs-tools
+      - name: Prepare the patched source
+        run: bash scripts/prepare-source.sh "$RUNNER_TEMP/src"
+      - name: Build
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+        run: bash scripts/build-desktop.sh "$RUNNER_TEMP/src" ${{ matrix.steps }}
+      - name: Check the packages
+        run: bash scripts/check-linux-packages.sh "$RUNNER_TEMP/src/release" ${{ matrix.arch }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: woowtechbot-linux-${{ matrix.arch }}
+          path: |
+            ${{ runner.temp }}/src/release/*.AppImage
+            ${{ runner.temp }}/src/release/*.deb
+            ${{ runner.temp }}/src/release/latest-linux*.yml
+            ${{ runner.temp }}/src/release/SHA256SUMS-*.txt
+          if-no-files-found: error
+          retention-days: 14
+
+  mac:
+    name: macOS arm64 + x64 (dmg, zip)
+    needs: checks
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Use Xcode 26 (the Pointer helper needs Swift 6.2)
+        run: sudo xcode-select -s /Applications/Xcode_26.3.app
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable
+      - name: Prepare the patched source
+        run: bash scripts/prepare-source.sh "$RUNNER_TEMP/src"
+      - name: Sign, or fall back to an ad-hoc build
+        id: signing
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: bash scripts/mac-signing.sh setup
+      - name: Build both architectures
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: bash scripts/mac-signing.sh build "$RUNNER_TEMP/src"
+      - name: Notarize and staple (only with the Apple API key)
+        if: steps.signing.outputs.signed == 'true'
+        env:
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: bash scripts/mac-signing.sh notarize "$RUNNER_TEMP/src"
+      - name: Check the apps
+        run: bash scripts/check-mac-apps.sh "$RUNNER_TEMP/src" "${{ steps.signing.outputs.signed }}"
+      - name: Remove the signing keychain
+        if: always()
+        run: bash scripts/mac-signing.sh cleanup
+      - uses: actions/upload-artifact@v4
+        with:
+          name: woowtechbot-mac
+          path: |
+            ${{ runner.temp }}/src/release/*.dmg
+            ${{ runner.temp }}/src/release/*.zip
+            ${{ runner.temp }}/src/release/*.blockmap
+            ${{ runner.temp }}/src/release/latest-mac.yml
+            ${{ runner.temp }}/src/release/SHA256SUMS-*.txt
+          if-no-files-found: error
+          retention-days: 14

@@ -1,0 +1,936 @@
+diff --git a/electron/app-install/names.mjs b/electron/app-install/names.mjs
+index 15105d16285d0ee10ee479ddfb7bd2625d5cbde4..a64dba23764a37e201e2dda8803c6ef119eb72cb 100644
+--- a/electron/app-install/names.mjs
++++ b/electron/app-install/names.mjs
+@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
+ 
+ export { launcherLink, validAppId } from "../app-link.mjs";
+ 
+-export const FOLDER_NAME = "MausBot Apps";
++export const FOLDER_NAME = "woowtechbot Apps";
+ export const HOST_BUNDLE_ID = "com.openmausbot.app";
+ 
+ const BUNDLE_ID = /^[A-Za-z0-9][A-Za-z0-9.-]{0,154}$/;
+diff --git a/electron/bot-move-main.mjs b/electron/bot-move-main.mjs
+index 291906b851a2dced57fa9886bc5f44633ec3c440..f99ac0cf18b4161b0295b8ab479e66bde563e2eb 100644
+--- a/electron/bot-move-main.mjs
++++ b/electron/bot-move-main.mjs
+@@ -86,7 +86,7 @@ export function createBotMove({ journal, local, send, session, lease = null, rea
+     const scope = async () => {
+       if (token) return token;
+       const asked = await local.call("POST", "/api/cloud-send/scope", { v: 1, bots: ids() });
+-      if (!asked.ok || typeof asked.body?.scope !== "string") throw Object.assign(new Error("OpenMausBot on this computer did not answer."), { status: asked.status });
++      if (!asked.ok || typeof asked.body?.scope !== "string") throw Object.assign(new Error("woowtechbot on this computer did not answer."), { status: asked.status });
+       token = asked.body.scope;
+       return token;
+     };
+@@ -144,7 +144,7 @@ export function createBotMove({ journal, local, send, session, lease = null, rea
+       /** Only bots a move would carry go: an untouched one has nothing to carry, and stays here. */
+       async prepare() {
+         const listed = await local.call("GET", `/api/cloud-send?move=1&scope=${await scope()}`);
+-        if (!listed.ok) throw Object.assign(new Error("OpenMausBot on this computer did not answer."), { status: listed.status });
++        if (!listed.ok) throw Object.assign(new Error("woowtechbot on this computer did not answer."), { status: listed.status });
+         const carried = new Set(list(listed.body?.items).filter((item) => item?.kind === "bot").map((item) => item.id));
+         const bots = list(current().bots).filter((bot) => carried.has(bot.id));
+         if (!bots.length) throw Object.assign(new Error("These bots have nothing to move yet."), { final: true });
+diff --git a/electron/cloud-connections.mjs b/electron/cloud-connections.mjs
+index 638e4bc81f77a0c8302f633b9a6dca05ad6bb7aa..561ac0382e3637110ad55b0b137f39ab42bb9c24 100644
+--- a/electron/cloud-connections.mjs
++++ b/electron/cloud-connections.mjs
+@@ -69,7 +69,7 @@ export function parseConnections(value) {
+ /** This computer's connections, by name only, and the computer they are on. */
+ export async function collectConnections(local) {
+   const listed = parseConnections(await local.json("/api/cloud-connections").catch(() => null));
+-  if (!listed) throw new ConnectionMoveError("local", "OpenMausBot on this computer did not list its apps and keys. Try again in a moment.");
++  if (!listed) throw new ConnectionMoveError("local", "woowtechbot on this computer did not list its apps and keys. Try again in a moment.");
+   return { computer: listed.computer, connections: listed.connections };
+ }
+ 
+diff --git a/electron/cloud-logins.mjs b/electron/cloud-logins.mjs
+index a0ed37c054436f2bedc68aa329756ce48215c607..ebb2bb0902a84bf4728cdc16a48658137e1cc2bc 100644
+--- a/electron/cloud-logins.mjs
++++ b/electron/cloud-logins.mjs
+@@ -23,14 +23,14 @@ export function createLoginHandoffClient({ timeoutMs = 10_000, randomId = random
+   };
+   return {
+     request(proc, what) {
+-      if (!proc) return Promise.reject(new Error("OpenMausBot on this computer is not running. Try again in a moment."));
++      if (!proc) return Promise.reject(new Error("woowtechbot on this computer is not running. Try again in a moment."));
+       const requestId = randomId();
+       return new Promise((resolve, reject) => {
+-        const timer = setTimeout(() => settle(requestId, () => reject(new Error("OpenMausBot on this computer did not answer. Try again."))), timeoutMs);
++        const timer = setTimeout(() => settle(requestId, () => reject(new Error("woowtechbot on this computer did not answer. Try again."))), timeoutMs);
+         timer.unref?.();
+         pending.set(requestId, { proc, resolve, reject, timer });
+         try { proc.postMessage({ type: REQUEST, requestId, what }); }
+-        catch { settle(requestId, () => reject(new Error("OpenMausBot on this computer could not be asked. Try again."))); }
++        catch { settle(requestId, () => reject(new Error("woowtechbot on this computer could not be asked. Try again."))); }
+       });
+     },
+     /** True for a handoff answer, kept or ignored; never logs or throws with what it carried. */
+@@ -40,7 +40,7 @@ export function createLoginHandoffClient({ timeoutMs = 10_000, randomId = random
+       if (!waiting || waiting.proc !== proc) return true;
+       settle(message.requestId, ({ resolve, reject }) => {
+         if (message.ok === true && [message.onePassword, message.login, message.secret, message.connection, message.share, message.release, message.secrets].some(record)) resolve(message);
+-        else reject(new Error(sentence(message.error) ?? "OpenMausBot on this computer could not read that login."));
++        else reject(new Error(sentence(message.error) ?? "woowtechbot on this computer could not read that login."));
+       });
+       return true;
+     },
+diff --git a/electron/cloud-send-check.mjs b/electron/cloud-send-check.mjs
+index 33cc4554c02044d5d655a1ada1903054b2c9a529..cd3a0a81c27e9c4f0696581961eadc28295180e4 100644
+--- a/electron/cloud-send-check.mjs
++++ b/electron/cloud-send-check.mjs
+@@ -222,7 +222,7 @@ export const noGaps = (gaps) => Boolean(gaps) && Object.values(gaps).every((entr
+ export async function* rowIdChunks(localJson, threadId) {
+   for (let from = 0, more = true; more; from += IDS) {
+     const page = await localJson(`/api/cloud-send/chats/ids?thread=${threadId}&from=${from}`);
+-    if (!record(page)) throw new Error("OpenMausBot on this computer did not list a conversation's rows.");
++    if (!record(page)) throw new Error("woowtechbot on this computer did not list a conversation's rows.");
+     more = page.more === true;
+     yield { ids: list(page.ids), path: list(page.path), leaf: page.leaf ?? null, more };
+   }
+@@ -286,7 +286,7 @@ export async function checkChats({ localJson, session, threads, skip = () => fal
+   for (const threadId of todo) {
+     if (skip(threadId)) { onProgress(++done, total); continue; }
+     const first = await localJson(`/api/cloud-send/chats/ids?thread=${threadId}&from=0`);
+-    if (!record(first)) throw new Error("OpenMausBot on this computer did not list a conversation's rows.");
++    if (!record(first)) throw new Error("woowtechbot on this computer did not list a conversation's rows.");
+     if (first.more === true) { finish(await checkLong(threadId)); continue; }
+     const asked = { threadId, ids: list(first.ids), path: { after: null, ids: list(first.path), last: true } };
+     const size = asked.ids.length + asked.path.ids.length;
+diff --git a/electron/cloud-send.mjs b/electron/cloud-send.mjs
+index 887b59778b9ab897cab2d0a7e17cf70ff577c78f..7fbc1f1b2995521b90417a787781c79fb44e0b9e 100644
+--- a/electron/cloud-send.mjs
++++ b/electron/cloud-send.mjs
+@@ -214,7 +214,7 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
+   async function localJson(route, options) {
+     if (!allowed(route)) throw new CloudSendError("invalid", "Unsupported local request.");
+     const response = await local(chosenOnly(route), options);
+-    if (!response.ok) throw new CloudSendError("local", "OpenMausBot on this computer did not answer. Try again in a moment.");
++    if (!response.ok) throw new CloudSendError("local", "woowtechbot on this computer did not answer. Try again in a moment.");
+     return response.json();
+   }
+   async function localBytes(route) {
+@@ -337,7 +337,7 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
+   async function sendTo(origin, job, { keys, force, reason }) {
+     const result = { ...emptyResult(), ...(job.carries ? movedResult() : {}) };
+     const mine = parseSendSummary(await localJson(job.carries ? scoped("/api/cloud-send?move=1") : "/api/cloud-send"));
+-    if (!mine) throw new CloudSendError("local", "OpenMausBot on this computer did not answer. Try again in a moment.");
++    if (!mine) throw new CloudSendError("local", "woowtechbot on this computer did not answer. Try again in a moment.");
+     // Which bot is Chief on My Cloud is My Cloud's own: a copy neither compares nor sends it (sendBotFields).
+     if (job.copy) for (const item of mine.items) delete item.parts.chief;
+     const withChats = !keys && CHAT_REASONS.has(reason);
+diff --git a/electron/companion-account-messages.mjs b/electron/companion-account-messages.mjs
+index d8ec48c6ff5f4c50298e7be7a73e0a7ec24965fb..20257fd524d8ddaaaf362a896fe444b80277335e 100644
+--- a/electron/companion-account-messages.mjs
++++ b/electron/companion-account-messages.mjs
+@@ -9,14 +9,14 @@ export const FRIENDLY_MESSAGES = Object.freeze({
+   unauthorized: "Your sign-in expired. Email yourself a new code to reconnect.",
+   forbidden: "The secure connection request was not allowed. Try signing in again.",
+   signed_out: "Your sign-in expired. Email yourself a new code to reconnect.",
+-  network_unavailable: "OpenMausBot could not reach its secure connection service. Check your internet and try again.",
++  network_unavailable: "woowtechbot could not reach its secure connection service. Check your internet and try again.",
+   rate_limited: "Too many attempts were made. Wait a little, then try again.",
+   credential_rotation_rate_limited: "This computer was reconnected too often. Wait a little, then try again.",
+   installation_limit_reached: "This account has reached its computer limit. Remove an old computer and try again.",
+   installation_exists: "This computer is already connected. Try again to recover it.",
+   endpoint_busy: "The secure connection is still being prepared. Try again in a moment.",
+   endpoint_rate_limited: "The secure connection service is busy right now. Local Wi-Fi and Tailscale pairing still work; try again in {wait}.",
+-  update_required: "This version of MausBot can no longer make secure links. Update MausBot, then try again. Local Wi-Fi and Tailscale pairing still work.",
++  update_required: "This version of woowtechbot can no longer make secure links. Update woowtechbot, then try again. Local Wi-Fi and Tailscale pairing still work.",
+   endpoint_capacity: "Secure HTTPS links are temporarily full. Try again in {wait}, or pair on this Wi-Fi or with Tailscale.",
+   endpoint_unavailable: "The secure connection service could not finish setup. Local Wi-Fi and Tailscale pairing still work. If this keeps happening, contact support with the error reference.",
+   endpoint_cleanup_pending: "The secure connection is still being removed. Try signing out again shortly.",
+diff --git a/electron/company-backup-schedule.mjs b/electron/company-backup-schedule.mjs
+index 448f84901898054f37ab12a1e41fee5c9b328356..1fc37cebb95cef0a3a013484da02dafb0b66de7f 100644
+--- a/electron/company-backup-schedule.mjs
++++ b/electron/company-backup-schedule.mjs
+@@ -94,7 +94,7 @@ export function createCompanyBackupSchedule({ store, scope, run, onState = () =>
+       arm();
+     }
+   }
+-  const RESTORE_WAITING = "The saved daily backup schedule can't be read right now. OpenMausBot tries again every minute.";
++  const RESTORE_WAITING = "The saved daily backup schedule can't be read right now. woowtechbot tries again every minute.";
+   /** A schedule that may only be locked in the keychain is kept, never removed, and read again shortly. */
+   async function restore() {
+     const stamp = revision;
+diff --git a/electron/computer-sharing.mjs b/electron/computer-sharing.mjs
+index e6c8415165993a30567bce60adaf8cace3a15de2..bbee61e0a2b3968156d8a5a11f67b2ad55622056 100644
+--- a/electron/computer-sharing.mjs
++++ b/electron/computer-sharing.mjs
+@@ -398,7 +398,7 @@ export function createComputerSharing({ file, fetch: fetchImpl, environments, lo
+       bytes += chunk.length; if (bytes > 4_000_000) throw new Error("Server response exceeded limit");
+       chunks.push(Buffer.from(chunk));
+     }
+-    let json; try { json = JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { throw new Error("This server does not support computer sharing. Update its OpenMausBot installation."); }
++    let json; try { json = JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { throw new Error("This server does not support computer sharing. Update its woowtechbot installation."); }
+     if (!response.ok) throw Object.assign(new Error(response.status === 401 || response.status === 403 ? "Pair this desktop again before sharing computer access." : `Server request failed (${response.status}). Update the server if needed.`), { status: response.status });
+     return json;
+   };
+diff --git a/electron/cua-restart.mjs b/electron/cua-restart.mjs
+index b20ffc26669ddbb0633f32ac7bb4db39ac1cd11b..bfb8e5234125902d7d93136848cf12f7ad7d7075 100644
+--- a/electron/cua-restart.mjs
++++ b/electron/cua-restart.mjs
+@@ -1,8 +1,8 @@
+ // Computer control's helper can die while the app runs. It is started again by itself a bounded number of times, and
+ // what is true meanwhile is what readiness says.
+-export const HELPER_RESTARTING = "Computer control stopped because its helper crashed. OpenMausBot is restarting it.";
++export const HELPER_RESTARTING = "Computer control stopped because its helper crashed. woowtechbot is restarting it.";
+ export const HELPER_KEEPS_CRASHING =
+-  "Computer control's helper keeps crashing, so OpenMausBot stopped restarting it. Quit and reopen OpenMausBot to try again.";
++  "Computer control's helper keeps crashing, so woowtechbot stopped restarting it. Quit and reopen woowtechbot to try again.";
+ 
+ export const RESTART_WAITS_MS = [1_000, 5_000, 15_000];
+ /** A helper that ran this long was fine: the next crash starts a new count. */
+diff --git a/electron/cua.mjs b/electron/cua.mjs
+index 5665c621a4b6c3aa2b91d391f99b48241d4fa209..de81dfdc1b291ada48c8eaa3d46a7f9f7c0f64af 100644
+--- a/electron/cua.mjs
++++ b/electron/cua.mjs
+@@ -190,7 +190,7 @@ export function resolveEmbeddedDriverBinary(binary) {
+   if (process.platform !== "win32" || !app.isPackaged || process.env.CUA_DRIVER_PATH ||
+       binary !== path.join(process.resourcesPath, "cua-driver.exe")) return binary;
+   const background = path.join(process.resourcesPath, "cua-driver-background.exe");
+-  if (!fs.existsSync(background)) throw new Error("Packaged background CUA driver is missing; reinstall OpenMausBot");
++  if (!fs.existsSync(background)) throw new Error("Packaged background CUA driver is missing; reinstall woowtechbot");
+   return background;
+ }
+ 
+@@ -282,7 +282,7 @@ async function startEmbedded(binary, signal, askPermissions) {
+         !permissionStatus.accessibility && "Accessibility",
+         !permissionStatus.screenRecording && "Screen Recording",
+       ].filter(Boolean).join(" and ");
+-      throw new Error(`${missing || "macOS permissions"} required; grant access in System Settings and restart OpenMausBot`);
++      throw new Error(`${missing || "macOS permissions"} required; grant access in System Settings and restart woowtechbot`);
+     }
+   }
+   // The native SDK owns the child lifecycle but exposes no windowsHide option.
+diff --git a/electron/data-dir-lease.mjs b/electron/data-dir-lease.mjs
+index 4c4b1b5ceb687411cba90b7354121b431a489c20..ee2ffcbd6a3fa367bc1e096e044bf482ac0f9080 100644
+--- a/electron/data-dir-lease.mjs
++++ b/electron/data-dir-lease.mjs
+@@ -290,7 +290,7 @@ function sameMachine(record, dir) {
+ 
+ function otherMachineAdvice(path, t) {
+   if (t) return t("native.boot.sharedFolderAdvice", { path: JSON.stringify(path) });
+-  return ` If OpenMausBot is not running on another computer or container that shares this folder, quit OpenMausBot, delete ${JSON.stringify(path)} and start again.`;
++  return ` If woowtechbot is not running on another computer or container that shares this folder, quit woowtechbot, delete ${JSON.stringify(path)} and start again.`;
+ }
+ 
+ function isLeaseOwner(value) {
+@@ -325,7 +325,7 @@ function parseRecord(path, invalidMessage, validate) {
+     raw = readFileSync(path, "utf8");
+   } catch (error) {
+     if (error?.code === "ENOENT") return null;
+-    throw leaseError("OpenMausBot cannot read the data-directory lease; refusing to start to protect its state.", error);
++    throw leaseError("woowtechbot cannot read the data-directory lease; refusing to start to protect its state.", error);
+   }
+   let record;
+   try {
+@@ -340,7 +340,7 @@ function parseRecord(path, invalidMessage, validate) {
+ function readOwner(path) {
+   return parseRecord(
+     path,
+-    "The OpenMausBot data-directory lease is invalid; refusing to start to protect its state.",
++    "The woowtechbot data-directory lease is invalid; refusing to start to protect its state.",
+     isLeaseOwner,
+   );
+ }
+@@ -348,7 +348,7 @@ function readOwner(path) {
+ function readReaper(path, targetToken) {
+   return parseRecord(
+     path,
+-    "The OpenMausBot stale-lease recovery record is invalid; refusing to start to protect its state.",
++    "The woowtechbot stale-lease recovery record is invalid; refusing to start to protect its state.",
+     (value) => isReaperOwner(value, targetToken),
+   );
+ }
+@@ -361,7 +361,7 @@ function processIsAlive(pid) {
+     if (error?.code === "ESRCH") return false;
+     // EPERM means the pid exists but this account cannot signal it.
+     if (error?.code === "EPERM") return process.platform !== "win32" || windowsProcessListed(pid) !== false;
+-    throw leaseError("OpenMausBot could not verify the data-directory lease owner; refusing to start.", error);
++    throw leaseError("woowtechbot could not verify the data-directory lease owner; refusing to start.", error);
+   }
+ }
+ 
+@@ -516,7 +516,7 @@ function publishRecord(path, record, prepareMessage, acquireMessage) {
+       throw leaseError(acquireMessage, error);
+     }
+   } finally {
+-    unlinkExact(candidatePath, "OpenMausBot could not remove its lease candidate.");
++    unlinkExact(candidatePath, "woowtechbot could not remove its lease candidate.");
+   }
+ }
+ 
+@@ -544,21 +544,21 @@ function claimReaperAuthority(leasePath, expected) {
+     if (publishRecord(
+       reaperPath,
+       candidate,
+-      "OpenMausBot could not prepare stale-lease recovery.",
+-      "OpenMausBot could not safely recover the stale data-directory lease.",
++      "woowtechbot could not prepare stale-lease recovery.",
++      "woowtechbot could not safely recover the stale data-directory lease.",
+     )) return true;
+ 
+     const current = readReaper(reaperPath, expected.token);
+     if (!current) continue;
+     if (!sameMachine(current, dirname(leasePath))) {
+       throw leaseError(
+-        `A stale OpenMausBot data-directory lease is being recovered on another machine. Recovery record: ${JSON.stringify(reaperPath)}.`,
++        `A stale woowtechbot data-directory lease is being recovered on another machine. Recovery record: ${JSON.stringify(reaperPath)}.`,
+       );
+     }
+     if (ownerIsAlive(current)) return false;
+     reaperPath = successorReaperPath(leasePath, expected.token, current.token);
+   }
+-  throw leaseError("OpenMausBot could not recover the stale data-directory lease after repeated interrupted attempts.");
++  throw leaseError("woowtechbot could not recover the stale data-directory lease after repeated interrupted attempts.");
+ }
+ 
+ function retireDeadOwner(leasePath, expected) {
+@@ -567,17 +567,17 @@ function retireDeadOwner(leasePath, expected) {
+   if (!current || current.token !== expected.token) return true;
+   if (!sameMachine(current, dirname(leasePath))) {
+     throw leaseError(
+-      `The stale OpenMausBot data-directory lease changed ownership to another machine. Lease record: ${JSON.stringify(leasePath)}.`,
++      `The stale woowtechbot data-directory lease changed ownership to another machine. Lease record: ${JSON.stringify(leasePath)}.`,
+     );
+   }
+   if (ownerIsAlive(current)) return false;
+-  unlinkExact(leasePath, "OpenMausBot could not retire the stale data-directory lease.");
++  unlinkExact(leasePath, "woowtechbot could not retire the stale data-directory lease.");
+   return true;
+ }
+ 
+ function validateDataDir(dataDir) {
+   if (typeof dataDir !== "string" || dataDir.trim().length === 0 || /[\r\n\0]/.test(dataDir)) {
+-    throw leaseError("OpenMausBot cannot lease an invalid data directory.");
++    throw leaseError("woowtechbot cannot lease an invalid data directory.");
+   }
+   return dataDir;
+ }
+@@ -597,7 +597,7 @@ function prepareDataDir(dataDir, legacyDataDir) {
+   try {
+     mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+   } catch (error) {
+-    throw leaseError("OpenMausBot cannot create its data directory.", error);
++    throw leaseError("woowtechbot cannot create its data directory.", error);
+   }
+   return join(dataDir, LEASE_NAME);
+ }
+@@ -608,12 +608,12 @@ function assertNoLiveDelegatedChild(dataDir, t) {
+   if (!child) return;
+   if (!sameMachine(child, dataDir)) {
+     throw leaseError(
+-      `This OpenMausBot data directory still has a delegated server on another machine. Delegated server lease: ${JSON.stringify(childLeasePath)}.${otherMachineAdvice(childLeasePath, t)}`,
++      `This woowtechbot data directory still has a delegated server on another machine. Delegated server lease: ${JSON.stringify(childLeasePath)}.${otherMachineAdvice(childLeasePath, t)}`,
+     );
+   }
+   if (ownerIsAlive(child)) {
+     throw leaseError(
+-      `OpenMausBot's previous server process ${child.pid} is still shutting down. Try again shortly.`,
++      `woowtechbot's previous server process ${child.pid} is still shutting down. Try again shortly.`,
+     );
+   }
+ }
+@@ -636,10 +636,10 @@ function consumeChildCapability(environment) {
+   try {
+     delete environment[CHILD_LEASE_ENV];
+   } catch (error) {
+-    throw leaseError("OpenMausBot could not consume its private desktop lease delegation.", error);
++    throw leaseError("woowtechbot could not consume its private desktop lease delegation.", error);
+   }
+   if (environment[CHILD_LEASE_ENV] !== undefined) {
+-    throw leaseError("OpenMausBot could not consume its private desktop lease delegation.");
++    throw leaseError("woowtechbot could not consume its private desktop lease delegation.");
+   }
+   return value;
+ }
+@@ -647,7 +647,7 @@ function consumeChildCapability(environment) {
+ function validateChildDelegation(dataDir, encoded) {
+   validateDataDir(dataDir);
+   const capability = parseCapability(encoded);
+-  const invalid = () => leaseError("The OpenMausBot desktop lease delegation is invalid; refusing to start to protect its state.");
++  const invalid = () => leaseError("The woowtechbot desktop lease delegation is invalid; refusing to start to protect its state.");
+   if (!capability) throw invalid();
+   const parentLeasePath = join(dataDir, LEASE_NAME);
+   const matchesLiveParent = (owner) => Boolean(owner
+@@ -693,7 +693,7 @@ function acquireDataDirLeaseInternal(dataDir, options = {}) {
+   try {
+     writeFileSync(candidatePath, `${JSON.stringify(owner)}\n`, { flag: "wx", mode: 0o600, flush: true });
+   } catch (error) {
+-    throw leaseError("OpenMausBot cannot prepare its data-directory lease.", error);
++    throw leaseError("woowtechbot cannot prepare its data-directory lease.", error);
+   }
+ 
+   let acquired = false;
+@@ -705,7 +705,7 @@ function acquireDataDirLeaseInternal(dataDir, options = {}) {
+         break;
+       } catch (error) {
+         if (error?.code !== "EEXIST") {
+-          throw leaseError("OpenMausBot cannot acquire its data-directory lease.", error);
++          throw leaseError("woowtechbot cannot acquire its data-directory lease.", error);
+         }
+       }
+ 
+@@ -713,23 +713,23 @@ function acquireDataDirLeaseInternal(dataDir, options = {}) {
+       if (!current) continue;
+       if (!sameMachine(current, dataDir)) {
+         throw leaseError(
+-          `This OpenMausBot data directory is already owned by a process on another machine. Lease record: ${JSON.stringify(leasePath)}.${otherMachineAdvice(leasePath, options.t)}`,
++          `This woowtechbot data directory is already owned by a process on another machine. Lease record: ${JSON.stringify(leasePath)}.${otherMachineAdvice(leasePath, options.t)}`,
+         );
+       }
+       if (ownerIsAlive(current)) {
+         throw leaseError(
+-          `OpenMausBot is already using this data directory (process ${current.pid}). Close the other instance first. If no OpenMausBot is running, delete this lease record and start again: ${JSON.stringify(leasePath)}.`,
++          `woowtechbot is already using this data directory (process ${current.pid}). Close the other instance first. If no woowtechbot is running, delete this lease record and start again: ${JSON.stringify(leasePath)}.`,
+         );
+       }
+       if (!retireDeadOwner(leasePath, current)) {
+-        throw leaseError("A stale OpenMausBot data-directory lease is already being recovered; try again shortly.");
++        throw leaseError("A stale woowtechbot data-directory lease is already being recovered; try again shortly.");
+       }
+     }
+   } finally {
+-    unlinkExact(candidatePath, "OpenMausBot could not remove its lease candidate.");
++    unlinkExact(candidatePath, "woowtechbot could not remove its lease candidate.");
+   }
+ 
+-  if (!acquired) throw leaseError("OpenMausBot could not acquire its data-directory lease.");
++  if (!acquired) throw leaseError("woowtechbot could not acquire its data-directory lease.");
+   let released = false;
+   return Object.freeze({
+     ownerPid: owner.pid,
+@@ -739,18 +739,18 @@ function acquireDataDirLeaseInternal(dataDir, options = {}) {
+       if (options.guardDelegatedChild !== false) assertNoLiveDelegatedChild(dataDir);
+       const current = readOwner(leasePath);
+       if (!current || current.pid !== owner.pid || current.host !== owner.host || current.token !== owner.token) {
+-        throw leaseError("OpenMausBot will not release a data-directory lease owned by another process.");
++        throw leaseError("woowtechbot will not release a data-directory lease owned by another process.");
+       }
+       try {
+         unlinkSync(leasePath);
+       } catch (error) {
+-        throw leaseError("OpenMausBot could not release its data-directory lease.", error);
++        throw leaseError("woowtechbot could not release its data-directory lease.", error);
+       }
+       released = true;
+       return true;
+     },
+     utilityServerLeaseEnvironment() {
+-      if (released) throw leaseError("OpenMausBot cannot delegate a released data-directory lease.");
++      if (released) throw leaseError("woowtechbot cannot delegate a released data-directory lease.");
+       return Object.freeze({ [CHILD_LEASE_ENV]: capabilityFor(owner), [CHILD_HOST_ENV]: hostIdentityFor(owner) });
+     },
+   });
+@@ -816,7 +816,7 @@ function clearRecords(dataDir, stale, removed = () => {}) {
+     entries = readdirSync(dataDir);
+   } catch (error) {
+     if (error?.code === "ENOENT") return [];
+-    throw leaseError("OpenMausBot cannot read its data directory.", error);
++    throw leaseError("woowtechbot cannot read its data directory.", error);
+   }
+   const paths = [
+     join(dataDir, LEASE_NAME),
+@@ -827,7 +827,7 @@ function clearRecords(dataDir, stale, removed = () => {}) {
+   for (const path of paths) {
+     const record = readOwner(path);
+     if (!record || !stale(record)) continue;
+-    unlinkExact(path, "OpenMausBot could not remove the data-directory record another machine left.");
++    unlinkExact(path, "woowtechbot could not remove the data-directory record another machine left.");
+     cleared.push({ path, host: record.host, pid: record.pid });
+     removed(cleared.at(-1));
+   }
+diff --git a/electron/desktop-companion-client.mjs b/electron/desktop-companion-client.mjs
+index 13aff2fef02a42fc91040f85feb6054f929ab2c7..e459b6bc95c04d2df70248e0f3536dd078471bab 100644
+--- a/electron/desktop-companion-client.mjs
++++ b/electron/desktop-companion-client.mjs
+@@ -156,7 +156,7 @@ export async function pairDesktopCompanion({
+ }) {
+   const endpoint = normalizeDesktopCompanionEndpoint(rawEndpoint);
+   if (!endpoint) {
+-    throw new Error("Enter the OpenMausBot HTTPS companion address or full Tailscale name ending in .ts.net");
++    throw new Error("Enter the woowtechbot HTTPS companion address or full Tailscale name ending in .ts.net");
+   }
+   const code = String(rawCode ?? "").trim();
+   if (!PAIRING_CODE.test(code)) throw new Error("Enter the six-digit code shown on the other computer");
+diff --git a/electron/desktop-workspace.cjs b/electron/desktop-workspace.cjs
+index 7c5e5e28c7bb666d4289f1dc85e95702dbe49e7c..72f5cc0fa9b1f3cab4bb27ce683d80d1336cff74 100644
+--- a/electron/desktop-workspace.cjs
++++ b/electron/desktop-workspace.cjs
+@@ -68,7 +68,7 @@ function normalizeDesktopWorkspaceBounds(rawBounds, contentSize) {
+  * `toWindow(bounds)` for where they are in the window. Without it, the window's whole content area.
+  */
+ function createDesktopWorkspaceManager({ owner, createView, notify, partitionPrefix, page = { size: () => owner.getContentSize(), toWindow: (bounds) => bounds } }) {
+-  if (!owner || owner.isDestroyed?.()) throw new Error("The OpenMausBot window is unavailable");
++  if (!owner || owner.isDestroyed?.()) throw new Error("The woowtechbot window is unavailable");
+   if (createView?.constructor !== Function) throw new Error("The desktop workspace viewer is unavailable");
+   const emit = notify?.constructor === Function ? notify : () => {};
+   const entries = new Map();
+diff --git a/electron/diagnostics.mjs b/electron/diagnostics.mjs
+index a810ff2bea768e41eede8e26294e403b9bea4654..76dcac6e571147b53adb0b6650f51b26915dc512 100644
+--- a/electron/diagnostics.mjs
++++ b/electron/diagnostics.mjs
+@@ -284,7 +284,7 @@ export function buildDiagnosticsReport({
+   now = new Date().toISOString(),
+ } = {}) {
+   const lines = [];
+-  lines.push("OpenMausBot diagnostics");
++  lines.push("woowtechbot diagnostics");
+   lines.push(`Generated: ${now}`);
+   lines.push("");
+   lines.push("## App");
+diff --git a/electron/environments.cjs b/electron/environments.cjs
+index c75e3887717700d48676e77e5ddb59a2f6705e51..7ed6fe2583fda645e65eebdd3f0d4ecc2ded25e6 100644
+--- a/electron/environments.cjs
++++ b/electron/environments.cjs
+@@ -60,10 +60,10 @@ function workspaceSummary(state) {
+ function workspaceWindowTitle(state, companion, homeOrigin = null, t = englishText.t) {
+   if (companion) return t("native.title.connected", { server: companion.serverName, host: new URL(companion.endpoint).host });
+   const active = activeEnvironment(state);
+-  if (listedPlace(active)) return `OpenMausBot — ${active.name}`;
++  if (listedPlace(active)) return `woowtechbot — ${active.name}`;
+   if (active && active.kind !== "local" && active.origin !== homeOrigin) return t("native.title.hosted", { name: active.name, host: new URL(active.origin).host });
+-  if (active && homeOrigin && active.origin === homeOrigin && otherPlaces(state, homeOrigin) > 0) return `OpenMausBot — ${active.name}`;
+-  return "OpenMausBot";
++  if (active && homeOrigin && active.origin === homeOrigin && otherPlaces(state, homeOrigin) > 0) return `woowtechbot — ${active.name}`;
++  return "woowtechbot";
+ }
+ 
+ /** Switching is a main-process action; a cloud page must not navigate itself onto the local bridge. */
+diff --git a/electron/extension-grants.mjs b/electron/extension-grants.mjs
+index 0a8b4337e66360e91684e50591d7edc10739ba44..76e34247ec374c054d0e582c934d724faca40846 100644
+--- a/electron/extension-grants.mjs
++++ b/electron/extension-grants.mjs
+@@ -240,7 +240,7 @@ export function createExtensionLoginMain({ local, places, issue, record, compute
+       ...[...wanted].filter((key) => !answered.has(key)).map((key) => ({ placeKey: key, name: key, reason: "offline" }))];
+     const grants = gathered.grants;
+     const allowed = await allow(id, { grants, failed }).catch(() => null);
+-    if (!allowed?.ok) log(`MausBot renewal not allowed: ${allowed?.status ?? "unreachable"}`);
++    if (!allowed?.ok) log(`woowtechbot renewal not allowed: ${allowed?.status ?? "unreachable"}`);
+   }
+ 
+   /** The account signed this computer out remotely (sign out everywhere ends every app sign-in, this desktop's too): each
+@@ -253,7 +253,7 @@ export function createExtensionLoginMain({ local, places, issue, record, compute
+       const removed = await local(`${LOGIN}/remove`, {
+         method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ installation }), signal: AbortSignal.timeout(10_000),
+       }).then(answer).catch(() => null);
+-      if (!removed?.ok) log(`MausBot copy not signed out here: ${removed?.status ?? "unreachable"}`);
++      if (!removed?.ok) log(`woowtechbot copy not signed out here: ${removed?.status ?? "unreachable"}`);
+     }
+   }
+ 
+@@ -263,7 +263,7 @@ export function createExtensionLoginMain({ local, places, issue, record, compute
+     /** A message from this computer's server; true when it was a renewal. */
+     receive(message) {
+       if (message?.type !== "openmausbot:extension-renew") return false;
+-      void renew(message).catch((error) => log(`MausBot renewal failed: ${error?.message ?? error}`));
++      void renew(message).catch((error) => log(`woowtechbot renewal failed: ${error?.message ?? error}`));
+       return true;
+     },
+   };
+@@ -280,7 +280,7 @@ export function createGrantIssuers({ fetch: plainFetch, cookieFetch, account, as
+     async identity(place) {
+       const described = await json(await plainFetch(`${place.origin}/.well-known/openmausbot/environment`, { cache: "no-store", redirect: "error", credentials: "omit", signal: AbortSignal.timeout(ISSUER_MS) }));
+       const id = described.ok ? described.body?.environmentId : null;
+-      if (typeof id !== "string" || !/^[\w-]{1,128}$/.test(id)) throw new Error("not an OpenMausBot place");
++      if (typeof id !== "string" || !/^[\w-]{1,128}$/.test(id)) throw new Error("not a woowtechbot place");
+       return { environmentId: id, binds: described.body?.capabilities?.extension?.bind === true };
+     },
+     async pair(place, { installation, renewal }) {
+diff --git a/electron/extension-login-host.mjs b/electron/extension-login-host.mjs
+index 2f5caf353e1cd57b517d65bcddd5983ddf1a0d21..7b17f881dbc555b588093965db5c12da1869b7df 100644
+--- a/electron/extension-login-host.mjs
++++ b/electron/extension-login-host.mjs
+@@ -24,7 +24,7 @@ export function installExtensionLogin({ ipcMain, guard, local, log, recordStore,
+     /** The account client's state: the Admin ending this computer's sign-in (sign out everywhere) signs MausBot out too. */
+     accountChanged(state) {
+       const id = state?.status === "reauth-required" && state.message === "access-ended" ? state.account?.id ?? null : null;
+-      if (id && id !== ended) void extension.accountEnded(id).catch((error) => log(`MausBot sign-out after the account's failed: ${error?.message ?? error}`));
++      if (id && id !== ended) void extension.accountEnded(id).catch((error) => log(`woowtechbot sign-out after the account's failed: ${error?.message ?? error}`));
+       ended = id;
+     },
+   };
+diff --git a/electron/host-screen-lease.mjs b/electron/host-screen-lease.mjs
+index d766bb0b5203761611bf3495e8cc9bbde8d9b352..deebd3860a9405c25353a52fa3b03ab787e5368b 100644
+--- a/electron/host-screen-lease.mjs
++++ b/electron/host-screen-lease.mjs
+@@ -4,8 +4,8 @@
+ 
+ /** The server did not answer the check, or answered something that is not "busy": nobody is using the computer. */
+ export function screenCheckFailedText(detail) {
+-  return `OpenMausBot on this computer could not check whether its screen is free (${detail}), so this call was not performed. ` +
+-    "This is not a person using the computer. Try again in a few seconds; if it keeps happening, tell the person to quit and reopen OpenMausBot on that computer.";
++  return `woowtechbot on this computer could not check whether its screen is free (${detail}), so this call was not performed. ` +
++    "This is not a person using the computer. Try again in a few seconds; if it keeps happening, tell the person to quit and reopen woowtechbot on that computer.";
+ }
+ 
+ async function refusal(response) {
+diff --git a/electron/keep-awake.mjs b/electron/keep-awake.mjs
+index 0d561d94ef131f100e83d9fc8b5c6cf78aa424cf..867cab21d15b82721dd479980e6c62d4c6a5d975 100644
+--- a/electron/keep-awake.mjs
++++ b/electron/keep-awake.mjs
+@@ -28,7 +28,7 @@ export function createKeepAwakeBlocker({ electronBlocker, platform = process.pla
+       let child;
+       try {
+         child = launch(SYSTEMD_INHIBIT, [
+-          "--what=sleep", "--mode=block", "--who=OpenMausBot", "--why=Keep this computer awake",
++          "--what=sleep", "--mode=block", "--who=woowtechbot", "--why=Keep this computer awake",
+           "--", "/usr/bin/cat",
+         ], { stdio: ["pipe", "ignore", "ignore"], windowsHide: true });
+       } catch (error) {
+diff --git a/electron/lending-indicator.mjs b/electron/lending-indicator.mjs
+index a7db1ba4782fc24dfe7656ba7b6b580c751852ee..ea2e0f8fc8fe494da3f563a472b36f6cc61c9fee 100644
+--- a/electron/lending-indicator.mjs
++++ b/electron/lending-indicator.mjs
+@@ -79,7 +79,7 @@ export function createLendingIndicator({ Tray, Menu, nativeImage, iconPath, onPa
+     const fix = screen ? screenFixLabel(view.screen, t) : null;
+     const said = [...acting.map(bot => bot.label), ...line ? [line] : []].join(". ");
+     const typing = view.typing && !view.pauseError ? t("native.lendTray.typing", { device: namedDevice(device, t) }) : null;
+-    tray.setToolTip(`OpenMausBot: ${said}${pending ? `. ${pending}` : ""}${screen ? `. ${screen}` : ""}${problems.length ? `. ${problems.join(". ")}` : ""}`);
++    tray.setToolTip(`woowtechbot: ${said}${pending ? `. ${pending}` : ""}${screen ? `. ${screen}` : ""}${problems.length ? `. ${problems.join(". ")}` : ""}`);
+     // Electron shows a tray title beside the icon on macOS only.
+     tray.setTitle?.(title);
+     tray.setContextMenu(Menu.buildFromTemplate([
+diff --git a/electron/lent-mcp.mjs b/electron/lent-mcp.mjs
+index 5fdc49fa976eb5ce347f6f70bda857510ff809fd..0146614f34aa02ce9e937c41404d9f5826afd6f9 100644
+--- a/electron/lent-mcp.mjs
++++ b/electron/lent-mcp.mjs
+@@ -39,7 +39,7 @@ const MAX_PAGES = 10;
+ const PROTOCOL = "2025-03-26";
+ /** Security: a port under 1024 is a system service's, and this computer's own OpenMausBot server and Chrome's DevTools
+  * take commands from any local caller, so a lent address on one of them would hand a Cloud's bot this computer. */
+-const OWN_PORT = "Only an MCP server on its own port (1024 or higher) at this computer's address can be reached, never this computer's own OpenMausBot or Chrome ports";
++const OWN_PORT = "Only an MCP server on its own port (1024 or higher) at this computer's address can be reached, never this computer's own woowtechbot or Chrome ports";
+ 
+ /** What a lent server inherits from this app: where things live, never a key. */
+ const INHERITED = ["HOME", "USERPROFILE", "USER", "LOGNAME", "SHELL", "LANG", "TMPDIR", "TEMP", "TMP", "PATHEXT", "SystemRoot", "SystemDrive", "windir", "ComSpec", "APPDATA", "LOCALAPPDATA", "ProgramData"];
+@@ -153,7 +153,7 @@ function stdioClient(server, { environment, home }) {
+     let message; try { message = JSON.parse(line); } catch { return; }
+     if (!record(message)) return;
+     // A server's own request (roots, sampling) is one this client does not offer.
+-    if (typeof message.method === "string" && Object.hasOwn(message, "id")) return void write({ jsonrpc: "2.0", id: message.id, error: { code: -32601, message: "Not offered by OpenMausBot" } });
++    if (typeof message.method === "string" && Object.hasOwn(message, "id")) return void write({ jsonrpc: "2.0", id: message.id, error: { code: -32601, message: "Not offered by woowtechbot" } });
+     const waiting = pending.get(message.id);
+     if (!waiting) return;
+     pending.delete(message.id); bytes = 0;
+diff --git a/electron/lent-screen-failures.mjs b/electron/lent-screen-failures.mjs
+index bbcb5fa65fa910e2ad40e31a2ad7d556c5fa30d6..80ca1d1884a0cee81c2d91c8d2d7b6ba535535d2 100644
+--- a/electron/lent-screen-failures.mjs
++++ b/electron/lent-screen-failures.mjs
+@@ -11,7 +11,7 @@ export const SCREEN_LOCKED =
+ export function helperMissing(platform = process.platform, t = nativeText.englishText.t) {
+   return platform === "win32"
+     ? t("native.screen.windowsHelperBlocked")
+-    : "Computer control could not start on this computer: its helper, cua-driver, is missing or blocked. Reinstall OpenMausBot, then restart it.";
++    : "Computer control could not start on this computer: its helper, cua-driver, is missing or blocked. Reinstall woowtechbot, then restart it.";
+ }
+ 
+ /** `reason` is the desktop's own cua start-up failure, which never crosses to the server as written. */
+@@ -19,9 +19,9 @@ export function cuaUnavailable(reason, platform = process.platform, t = nativeTe
+   const why = String(reason ?? "");
+   if (driverBlocked(why)) return helperMissing(platform, t);
+   if (/Accessibility|Screen Recording|permission/i.test(why)) {
+-    return "Computer control needs permission on this computer: allow Accessibility and Screen Recording for OpenMausBot in System Settings → Privacy & Security, then restart OpenMausBot.";
++    return "Computer control needs permission on this computer: allow Accessibility and Screen Recording for woowtechbot in System Settings → Privacy & Security, then restart woowtechbot.";
+   }
+-  return "Computer control is not running on this computer. Open OpenMausBot on it, check that computer control is on in Settings, then try again.";
++  return "Computer control is not running on this computer. Open woowtechbot on it, check that computer control is on in Settings, then try again.";
+ }
+ 
+ const PANES = Object.freeze(["accessibility", "screen"]);
+diff --git a/electron/location.html b/electron/location.html
+index 28edc1f8b6e1268903bcd800e0b10fee19b039ce..4ecdefe50cc3493de1542fd4946bb6a3772ae8ff 100644
+--- a/electron/location.html
++++ b/electron/location.html
+@@ -1,3 +1,3 @@
+ <!doctype html>
+ <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'">
+-<title>OpenMausBot</title>
++<title>woowtechbot</title>
+diff --git a/electron/main.mjs b/electron/main.mjs
+index 0b9702816f87f774dbfff18d22bc20fa6d81defd..f1e493f9f120008fe1dad363e4a0d44bbdc10dc0 100644
+--- a/electron/main.mjs
++++ b/electron/main.mjs
+@@ -187,7 +187,7 @@ if (linuxSoftwareRendering) app.disableHardwareAcceleration();
+ if (process.platform === "linux") { app.setDesktopName("com.openmausbot.app.desktop"); configureLinuxGraphics(app.commandLine); }
+ 
+ if (!app.requestSingleInstanceLock()) {
+-  console.log("[desktop] OpenMausBot is already running — focusing that window");
++  console.log("[desktop] woowtechbot is already running — focusing that window");
+   process.exit(0);
+ }
+ 
+@@ -1033,7 +1033,7 @@ async function runCompanyBackup(kind, input, scheduled = null) {
+     const status = await localBackupStatus(proc);
+     if (status.pendingRestore) {
+       publishCompanyBackupState({ busy: false, pendingRestore: true });
+-      throw new Error("Restart OpenMausBot to finish the pending restore before starting another backup operation.");
++      throw new Error("Restart woowtechbot to finish the pending restore before starting another backup operation.");
+     }
+     if (status.busy) throw companyBackupDeferred();
+     const transfers = createCompanyBackups({
+@@ -1240,7 +1240,7 @@ function notifyDesktopViewer(open) {
+ }
+ 
+ function openDesktopViewer(owner, rawUrl, rawTitle, contextId) {
+-  if (!owner || owner.isDestroyed()) throw new Error("The OpenMausBot window is unavailable");
++  if (!owner || owner.isDestroyed()) throw new Error("The woowtechbot window is unavailable");
+   const url = desktopViewerUrl(rawUrl);
+   const titleCandidate = Object.prototype.toString.call(rawTitle) === "[object String]" ? rawTitle.trim() : "";
+   const title = titleCandidate ? titleCandidate.slice(0, 80) : nativeT("native.viewer.fallbackTitle");
+@@ -1340,7 +1340,7 @@ function openDesktopViewer(owner, rawUrl, rawTitle, contextId) {
+ }
+ 
+ function ensureDesktopWorkspace(owner) {
+-  if (!owner || owner.isDestroyed()) throw new Error("The OpenMausBot window is unavailable");
++  if (!owner || owner.isDestroyed()) throw new Error("The woowtechbot window is unavailable");
+   if (desktopWorkspaceManager) {
+     if (desktopWorkspaceOwner !== owner) {
+       throw new Error("The two-desktop view belongs to another app window");
+diff --git a/electron/managed-desktop.mjs b/electron/managed-desktop.mjs
+index 395579ca05adbbc3dd85cbf95fa8deeb6491baed..58312299497a0bc9f0c19a30b423f975ddc20487 100644
+--- a/electron/managed-desktop.mjs
++++ b/electron/managed-desktop.mjs
+@@ -92,9 +92,9 @@ export const retryDelay = attempt => [15_000, 30_000, 60_000][Math.min(attempt,
+ export const MANAGED_TEXT = Object.freeze({
+   clearFailed: "The saved company sign-in could not be cleared. Unlock your system keychain and Disconnect again before reconnecting.",
+   disconnected: "Disconnected on this computer.",
+-  runtimeRunning: "The local runtime did not confirm stopping Company tasks. Quit and reopen OpenMausBot before using Company models again.",
++  runtimeRunning: "The local runtime did not confirm stopping Company tasks. Quit and reopen woowtechbot before using Company models again.",
+   portalUnreachable: "The portal was unreachable; ask your administrator to revoke this device there too.",
+-  confirmStopped: "Quit and reopen OpenMausBot to confirm Company tasks have stopped.",
++  confirmStopped: "Quit and reopen woowtechbot to confirm Company tasks have stopped.",
+   expired: "Your company sign-in expired. Reconnect to continue using company models and backups.",
+   accessEnded: "Company access ended or needs a new sign-in. Your personal and local providers are unchanged.",
+   retrying: "Can't reach the Admin portal or apply company models. Personal and local providers are still available. We'll retry shortly.",
+@@ -102,7 +102,7 @@ export const MANAGED_TEXT = Object.freeze({
+   denied: "Sign-in was denied, expired or already used. Start again on this computer.",
+   completeFailed: "Could not complete sign-in. Check your Admin address and start again.",
+   removed: "This computer's company sign-in couldn't be read, so it was removed. Sign in again.",
+-  restoreFailed: "The saved company sign-in can't be read right now. OpenMausBot tries again every minute.",
++  restoreFailed: "The saved company sign-in can't be read right now. woowtechbot tries again every minute.",
+   startFailed: "Could not start company sign-in. Check the Admin portal address and your connection.",
+ });
+ const said = (...codes) => ({ message: codes.map(code => MANAGED_TEXT[code]).join(" "), messageCodes: codes });
+diff --git a/electron/one-home-again.mjs b/electron/one-home-again.mjs
+index 3df09224dc9815e49659b38e6e854c2b6707e517..44ccf5fe55223fcd325a13d0709e46aad528d2a5 100644
+--- a/electron/one-home-again.mjs
++++ b/electron/one-home-again.mjs
+@@ -297,7 +297,7 @@ export function createHomeAgain({ exportGrant, open, local, tempRoot, keepDir =
+       // Without My Cloud's automations, none of them would stop there while this computer's came on: no backup either.
+       if (!manifest.ok || !record(manifest.body)) throw new Error(sentence(manifest.body?.error) ?? "My Cloud did not say which automations it runs.");
+       // A backup from a newer server can't be restored here: it is not made until this computer's has updated.
+-      if (newer(manifest.body.appVersion, version)) throw new Error(`My Cloud runs a newer OpenMausBot (${manifest.body.appVersion}): this computer's bots come home once this app has updated.`);
++      if (newer(manifest.body.appVersion, version)) throw new Error(`My Cloud runs a newer woowtechbot (${manifest.body.appVersion}): this computer's bots come home once this app has updated.`);
+       const switches = Object.fromEntries((Array.isArray(manifest.body.automations) ? manifest.body.automations : [])
+         .filter((entry) => record(entry) && typeof entry.key === "string").map((entry) => [entry.key, entry.on === true]));
+       const exportId = await exported(session, password, {
+diff --git a/electron/one-home-main.mjs b/electron/one-home-main.mjs
+index 72becf6c1450f1eef989ed21657ebcfa1e37c557..9b47c3e70d540574df70641db3be7544c739ab1d 100644
+--- a/electron/one-home-main.mjs
++++ b/electron/one-home-main.mjs
+@@ -38,7 +38,7 @@ const KEEP_LABEL = "Bring this computer's bots home";
+ const ONE_BOT_LABEL = "Move one bot";
+ /** After My Cloud's session for one bot's move could not be opened, it is not asked for again for this long. */
+ const ONE_BOT_PAUSE_MS = 3 * 60_000;
+-const LINK_LABEL = "MausBot MCP link";
++const LINK_LABEL = "woowtechbot MCP link";
+ /** How long this computer's server may take to take in, or open, a backup brought from My Cloud. */
+ const BACKUP_MS = 60 * 60_000;
+ /** One part of a backup's upload to this computer's server. */
+@@ -56,7 +56,7 @@ export function installationOf(environmentId) {
+  * none) and what it is (server/routes/move-freeze.ts). */
+ export function freezeAnswer(got) {
+   if (got.status === 409 && typeof got.body?.busy === "string") return { busy: got.body.busy, ...(typeof got.body.what === "string" ? { what: got.body.what } : {}) };
+-  if (!got.ok || got.body?.frozen !== true) throw Object.assign(new Error("OpenMausBot on this computer could not pause."), { status: got.status });
++  if (!got.ok || got.body?.frozen !== true) throw Object.assign(new Error("woowtechbot on this computer could not pause."), { status: got.status });
+   return { frozen: true };
+ }
+ 
+@@ -214,7 +214,7 @@ export function installOneHome({ localRequest: anyServer, clean = null, account,
+       ...(body === undefined ? {} : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }) })),
+     async json(route) {
+       const got = await local.call("GET", route);
+-      if (!got.ok) throw new Error("OpenMausBot on this computer did not answer. Try again in a moment.");
++      if (!got.ok) throw new Error("woowtechbot on this computer did not answer. Try again in a moment.");
+       return got.body;
+     },
+   };
+@@ -319,7 +319,7 @@ export function installOneHome({ localRequest: anyServer, clean = null, account,
+       freeze: async (origin) => freezeAnswer(await local.call("POST", "/api/move/freeze", { cloud: origin })),
+       async unfreeze(options) {
+         const got = await onOwnCopy(() => local.call("DELETE", "/api/move/freeze", options?.automations === "off" ? { automations: "off" } : undefined));
+-        if (!got.ok) throw Object.assign(new Error("OpenMausBot on this computer could not go on again."), { status: got.status });
++        if (!got.ok) throw Object.assign(new Error("woowtechbot on this computer could not go on again."), { status: got.status });
+       },
+       frozen: async () => (await local.json("/api/move/freeze"))?.frozen === true,
+       marker: () => local.json("/api/move/freeze"),
+diff --git a/electron/open-at-login.mjs b/electron/open-at-login.mjs
+index e7b3f49186327a23c7900a26e357a3912c7917eb..274cd7550ae04a5d03e492b224aeae991788be4e 100644
+--- a/electron/open-at-login.mjs
++++ b/electron/open-at-login.mjs
+@@ -7,13 +7,13 @@ import path from "node:path";
+ export const HIDDEN_ARG = "--omb-hidden";
+ const MARK = "X-OpenMausBot-Lending=true";
+ /** Windows keeps one Run entry per name, so the person's own entry has a name apart from lending's (the app's). */
+-const CHOSEN_NAME = "OpenMausBot at login";
++const CHOSEN_NAME = "woowtechbot at login";
+ 
+ /** Desktop Entry Exec quoting: the path in double quotes, with ", `, $ and \ escaped. */
+ const quoted = (value) => `"${value.replace(/["`$\\]/g, (match) => `\\${match}`)}"`;
+ 
+ export function autostartEntry(exec, { lending = true } = {}) {
+-  return ["[Desktop Entry]", "Type=Application", "Name=OpenMausBot", `Exec=${quoted(exec)} ${HIDDEN_ARG}`, "NoDisplay=true",
++  return ["[Desktop Entry]", "Type=Application", "Name=woowtechbot", `Exec=${quoted(exec)} ${HIDDEN_ARG}`, "NoDisplay=true",
+     "X-GNOME-Autostart-enabled=true", ...(lending ? [MARK] : []), ""].join("\n");
+ }
+ 
+diff --git a/electron/package-install-command.mjs b/electron/package-install-command.mjs
+index 6150c014b15c7e6fce56109ff7d8ee3585f3a8f5..ac95370ea0bb741a63e861b7d52201e09d4ef947 100644
+--- a/electron/package-install-command.mjs
++++ b/electron/package-install-command.mjs
+@@ -66,7 +66,7 @@ export function foreignPackageMessage(packageType, options) {
+   if (packageManagerFor(packageType, options)) return null;
+   return (
+     `This computer has no ${PACKAGE_MANAGERS[packageType].join(", ")}, so it cannot install a ${packageType} package: ` +
+-    `OpenMausBot here was unpacked from one built for another distribution. Install the portable AppImage, which ` +
++    `woowtechbot here was unpacked from one built for another distribution. Install the portable AppImage, which ` +
+     `replaces itself on Restart: ${APPIMAGE_URL}`
+   );
+ }
+diff --git a/electron/preload.cjs b/electron/preload.cjs
+index de361abba5c65276b1037e9f4bc19c9f56062832..70fe4eabfd97199c59ee708d1bb2d8d14ca9661a 100644
+--- a/electron/preload.cjs
++++ b/electron/preload.cjs
+@@ -537,7 +537,7 @@ const bridge = {
+   openAtLogin: {
+     state: () => ipcRenderer.invoke("open-at-login:state"),
+     set: on => isLocalPage || navigator.userActivation?.isActive === true
+-      ? ipcRenderer.invoke("open-at-login:set", on === true) : Promise.reject(new Error("Use the switch to change whether OpenMausBot opens at login.")),
++      ? ipcRenderer.invoke("open-at-login:set", on === true) : Promise.reject(new Error("Use the switch to change whether woowtechbot opens at login.")),
+   },
+   setCredential: (name, value, options) => ipcRenderer.invoke("credential:set", name, value, options),
+   // Saved keys this launch could not read, and "Reset saved keys" (main asks the person first, then restarts).
+diff --git a/electron/server-install-plan.mjs b/electron/server-install-plan.mjs
+index ac0be2e094de0f5e95b91008c7d239b4e96dd34f..d5e61fa64629fefbe935bd97d5fd615ec1c90bc0 100644
+--- a/electron/server-install-plan.mjs
++++ b/electron/server-install-plan.mjs
+@@ -435,7 +435,7 @@ export function userSystemdUnit(layout) {
+   return [
+     "# Written by the MausBot app. Setting the server up again from the app rewrites it.",
+     "[Unit]",
+-    "Description=MausBot server",
++    "Description=woowtechbot server",
+     "After=network-online.target",
+     "",
+     "[Service]",
+diff --git a/electron/system-tray.mjs b/electron/system-tray.mjs
+index cca6fac000d22717ea7ac0ecd28116bbdc9fd735..056d4805878fe6b1eab444d02fe8992183ea9f4b 100644
+--- a/electron/system-tray.mjs
++++ b/electron/system-tray.mjs
+@@ -20,7 +20,7 @@ export function createSystemTray({ Tray, Menu, nativeImage, iconPath, getWindow,
+     { type: "separator" },
+     { label: t("native.tray.quit"), click: onQuit },
+   ]));
+-  tray.setToolTip("OpenMausBot");
++  tray.setToolTip("woowtechbot");
+   label();
+   tray.on("click", show);
+   tray.on("double-click", show);
+@@ -49,7 +49,7 @@ export function createSystemTray({ Tray, Menu, nativeImage, iconPath, getWindow,
+           if (returned) return;
+           returned = true; lent = false;
+           if (tray.isDestroyed()) return;
+-          tray.setToolTip("OpenMausBot");
++          tray.setToolTip("woowtechbot");
+           label();
+         },
+       };
+diff --git a/electron/talk-panel.mjs b/electron/talk-panel.mjs
+index db5dcdaea04dabc643b0833209b76e2a41ea4d2d..dab227afc83d49695e4fc113a84ff6f4887f26ce 100644
+--- a/electron/talk-panel.mjs
++++ b/electron/talk-panel.mjs
+@@ -9,10 +9,10 @@ const LIGHT = "color-scheme:light;--panel:#f7f7f7f5;--border:#0000001a;--ink:#0d
+ 
+ export const TALK_LABELS = Object.freeze({
+   listening: "Listening…",
+-  sending: "Sending to MausBot…",
+-  thinking: "MausBot is thinking…",
+-  reply: "MausBot",
+-  "needs-you": "MausBot needs you · Open chat",
++  sending: "Sending to woowtechbot…",
++  thinking: "woowtechbot is thinking…",
++  reply: "woowtechbot",
++  "needs-you": "woowtechbot needs you · Open chat",
+   "still-working": "Still working · Open chat",
+   error: "",
+ });
+@@ -58,7 +58,7 @@ export function replyPreview(text, limit = 400) {
+ 
+ export function talkPanelHtml(iconBase64) {
+   const labels = JSON.stringify(TALK_LABELS);
+-  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>MausBot</title><style>
++  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>woowtechbot</title><style>
+ :root{color-scheme:dark light}
+ body{color-scheme:dark;--panel:#111111f5;--border:#ffffff16;--ink:#fcfcfc;--ink2:#fcfcfcbf;--accent:#1084fe;--warning:#ff9800;--danger:#ff5667;--hover:#ffffff14}
+ body.light{${LIGHT}}
+diff --git a/electron/talk-session.mjs b/electron/talk-session.mjs
+index 7d916b74f901b71188efaab9723432f46005940b..77a0037c94084665862f7d19edeead24596263e8 100644
+--- a/electron/talk-session.mjs
++++ b/electron/talk-session.mjs
+@@ -4,15 +4,15 @@ import { TalkServerError } from "./talk-server.mjs";
+ export const TALK_TIMING = Object.freeze({ replyHideMs: 12_000, noticeHideMs: 4_000, stillWorkingMs: 120_000, hoverRecheckMs: 500, maxListenMs: 60_000 });
+ 
+ export const TALK_TEXT = Object.freeze({
+-  busy: "Voice is in use in MausBot",
+-  serverDown: "Open MausBot to talk",
+-  starting: "MausBot is still starting. Try again in a moment.",
+-  noMausbot: "Set up MausBot first, then try again.",
+-  moved: "MausBot lives on My Cloud now — talk to it there",
++  busy: "Voice is in use in woowtechbot",
++  serverDown: "Open woowtechbot to talk",
++  starting: "woowtechbot is still starting. Try again in a moment.",
++  noMausbot: "Set up woowtechbot first, then try again.",
++  moved: "woowtechbot lives on My Cloud now — talk to it there",
+   permission: "Talking needs Microphone + Speech Recognition access — System Settings → Privacy & Security.",
+   dictationOff: "Turn on Dictation in System Settings → Keyboard, then try again.",
+   unavailable: "Talking couldn't start. Try again.",
+-  failed: "MausBot couldn't take that · Open chat",
++  failed: "woowtechbot couldn't take that · Open chat",
+ });
+ 
+ const SPEECH_PROBLEMS = new Map([
+diff --git a/electron/update-errors.mjs b/electron/update-errors.mjs
+index 55b0c10dc9cfd78726f0cc9d605d27d4a9704170..7f451b445d7897cb46ddb65b924925f8ad6e22f6 100644
+--- a/electron/update-errors.mjs
++++ b/electron/update-errors.mjs
+@@ -3,11 +3,11 @@ export const UPDATE_TEXT = Object.freeze({
+   integrity: "The update failed verification. Download a fresh installer from the official release page.",
+   disk: "Not enough disk space to prepare the update. Free some space, then try again.",
+   permission: "The update could not write to the app or its cache. Check folder permissions, or use the official installer.",
+-  busy: "An update file is in use. Close other copies of OpenMausBot, then try again.",
++  busy: "An update file is in use. Close other copies of woowtechbot, then try again.",
+   feed: "The update files are missing or invalid. Check the official release page, or try again later.",
+   network: "The update download was interrupted or the server is unavailable. Check your connection and try again.",
+   prepareTimeout: "Preparing the update took too long.",
+-  slowRestart: "Restart is taking longer than expected. Quit and reopen OpenMausBot to finish the update.",
++  slowRestart: "Restart is taking longer than expected. Quit and reopen woowtechbot to finish the update.",
+   unavailable: "updater unavailable",
+ });
+ const NEEDS_PERSON = new Set(["integrity", "disk", "permission", "busy"]);
+diff --git a/electron/updater-coordinator.mjs b/electron/updater-coordinator.mjs
+index 4074fb1d105f88a26a3096752e4d157826565778..71da92d4039b609c33d4c972800e096a1d90f900 100644
+--- a/electron/updater-coordinator.mjs
++++ b/electron/updater-coordinator.mjs
+@@ -89,7 +89,7 @@ export function createUpdaterCoordinator(
+       setState({
+         status: "error",
+         retryable: false,
+-        message: `${updateErrorMessage(error)} Quit and reopen OpenMausBot before trying the update again.`,
++        message: `${updateErrorMessage(error)} Quit and reopen woowtechbot before trying the update again.`,
+         ...said(error),
+       });
+       return;

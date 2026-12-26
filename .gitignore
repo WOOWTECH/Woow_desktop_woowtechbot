@@ -1,0 +1,12 @@
+# Prepared sources and build output stay outside the repository.
+/src/
+/build/
+/release/
+node_modules/
+__pycache__/
+*.pyc
+*.log
+.env
+*.p12
+*.p8
+*.key
