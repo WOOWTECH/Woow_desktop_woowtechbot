@@ -100,11 +100,11 @@ rebuild_dmg() { # DMG APP WORKDIR
   fmt=$(hdiutil imageinfo "$dmg" | sed -n 's/^Format: *//p' | head -1)
   [[ "$fmt" =~ ^[A-Z0-9]{4}$ ]] || fmt=UDZO
   hdiutil convert "$dmg" -format UDRW -o "$dir/rw.dmg" -quiet
-  # Room for the ticket, with plenty to spare: the image is compressed again below, so free space costs next to nothing.
-  cur=$(hdiutil resize -limits "$dir/rw.dmg" 2> /dev/null | awk 'NF >= 3 {c = $2} END {print c}')
-  if [[ "$cur" =~ ^[0-9]+$ ]]; then
-    hdiutil resize -size "$((cur + 262144))s" "$dir/rw.dmg" > /dev/null 2>&1 || echo "note: $dmg not enlarged; copying into its free space"
-  fi
+  # electron-builder's dmgbuild shrinks the file system to its minimum (hdiutil resize -sectors min), so there is no
+  # room for the ticket: grow it by 128 MiB first (-limits and -sectors count 512-byte sectors), shrink it again below.
+  cur=$(hdiutil resize -limits "$dir/rw.dmg" | awk 'NF >= 3 {c = $2} END {print c}')
+  [[ "$cur" =~ ^[0-9]+$ ]] || { echo "::error::cannot read the size of $dmg"; exit 1; }
+  hdiutil resize -quiet -sectors "$((cur + 262144))" "$dir/rw.dmg" || { echo "::error::cannot enlarge $dmg"; exit 1; }
   hdiutil attach "$dir/rw.dmg" -readwrite -nobrowse -noverify -noautoopen -owners off -mountpoint "$mnt" -quiet
   if [[ ! -d "$mnt/$name" ]]; then detach "$mnt"; echo "::error::$dmg has no $name"; exit 1; fi
   rm -rf "${mnt:?}/$name"
@@ -114,6 +114,7 @@ rebuild_dmg() { # DMG APP WORKDIR
   rm -rf "$mnt/.fseventsd" "$mnt/.Trashes" 2> /dev/null || true
   sync
   detach "$mnt"
+  hdiutil resize -quiet -sectors min "$dir/rw.dmg" || echo "note: $dmg not shrunk back to its minimum size"
   if [[ "$fmt" == UDZO ]]; then
     hdiutil convert "$dir/rw.dmg" -format UDZO -imagekey zlib-level=9 -o "$dir/final.dmg" -quiet
   else
