@@ -41,11 +41,22 @@ def gui(d):
     check(f"{d}: About shows '{VERSION}'", VERSION in about, about)
     check(f"{d}: About shows '{CORE}'", CORE in about, about)
     check(f"{d}: Settings > This app shows '{VERSION}'", VERSION in app_page, app_page[:300])
-    tools = r.get("toolList") or {}
-    if tools.get("readable"):
-        check(f"{d}: tool list has no generate_file", not tools.get("mentionsGenerateFile"), json.dumps(tools))
+    tp = out / d / "tools.json"
+    tools = json.loads(tp.read_text()) if tp.exists() else {}
+    bots = tools.get("bots") or {}
+    scoped = bots.get("allowed-both") or {}
+    check(f"{d}: real tool list read from a model request (loopback model)", rc(f"{d}/tools") == 0 and bool(bots),
+          f"rc={rc(f'{d}/tools')} errors={tools.get('errors')}")
+    check(f"{d}: control tool document_read is listed when allowed", scoped.get("hasDocumentRead") is True, json.dumps(scoped)[:400])
+    for label, b in bots.items():
+        check(f"{d}: tool list has no generate_file ({label} bot)", b.get("requestsWithTools", 0) > 0 and b.get("hasGenerateFile") is False,
+              json.dumps({k: b.get(k) for k in ("toolCount", "hasGenerateFile", "requestsWithTools")}))
+    tool_info = {label: {k: b.get(k) for k in ("toolCount", "hasDocumentRead", "hasGenerateFile", "systemMentionsGenerateFile", "turnSucceeded")}
+                 for label, b in bots.items()}
+    snippets = [q.get("systemSnippets") for q in tools.get("requests", []) if q.get("systemSnippets")][:1]
     info[d] = {"about": about, "app_page_head": app_page[:300], "welcome_h1": (screens.get("welcome") or {}).get("h1"),
-               "languages": (screens.get("welcome") or {}).get("languages"), "tool_list": tools,
+               "languages": (screens.get("welcome") or {}).get("languages"), "tool_list": tool_info,
+               "system_prompt_generate_file_snippets": snippets, "prompt_preview": r.get("promptPreview"),
                "shots": [pathlib.Path(s).name for s in r.get("shots", [])], "page_url": r.get("pageUrl"),
                "waited_secs": r.get("waitedSecs"), "about_via": r.get("aboutVia")}
 
@@ -59,6 +70,7 @@ if platform == "linux":
     gui("deb")
     handler = text("deb/xdg-mime.txt")
     check("deb: woowtechbot:// opens com.openmausbot.app.desktop (xdg-mime)", handler == "com.openmausbot.app.desktop", handler)
+    info["opt_before"] = text("opt-before.txt")
     info["deb_installed"] = text("deb-installed.txt")
     info["deb_sandbox_mode"] = text("deb/sandbox-mode.txt")
     info["appimage_xdg_mime"] = text("appimage/xdg-mime.txt")

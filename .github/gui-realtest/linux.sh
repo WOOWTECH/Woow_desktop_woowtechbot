@@ -58,10 +58,14 @@ scheme_check() { # NAME: what this user's desktop would open woowtechbot:// with
 chmod +x "$appimage"
 start appimage "$appimage" --no-sandbox
 node "$here/drive.mjs" "$out/appimage" 9333 appimage > "$out/appimage/drive.log" 2>&1; rec appimage/drive $?
+node "$here/tools.mjs" "$out/appimage" 9333 > "$out/appimage/tools.log" 2>&1; rec appimage/tools $?
 scheme_check appimage
 stop
 
 # 2. deb, installed with dpkg -i and started from /opt with Electron's own sandbox; --no-sandbox only if that fails.
+#    The package refuses an /opt that is not root:root 0755 (as on a stock Ubuntu); the runner image's differs, so set it.
+stat -c '%U:%G %a' /opt > "$out/opt-before.txt" 2>&1
+sudo chown root:root /opt && sudo chmod 0755 /opt
 sudo dpkg -i "$deb" > "$out/dpkg-install.txt" 2>&1; rc=$?
 if [[ $rc != 0 ]]; then sudo apt-get install -f -y >> "$out/dpkg-install.txt" 2>&1; rc=$?; fi
 rec dpkg-install $rc
@@ -76,6 +80,7 @@ if [[ $rc == 2 ]]; then
   echo no-sandbox > "$out/deb/sandbox-mode.txt"
 fi
 rec deb/drive $rc
+node "$here/tools.mjs" "$out/deb" 9333 > "$out/deb/tools.log" 2>&1; rec deb/tools $?
 scheme_check deb
 stop
 

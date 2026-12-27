@@ -67,6 +67,7 @@ stop() {
 open -n "$app" --args --remote-debugging-port=9333 --lang=zh-TW > "$out/open-quarantined.txt" 2>&1
 WAIT_SECS=90 node "$here/drive.mjs" "$out/mac-quarantined" 9333 mac-quarantined > "$out/mac-quarantined-drive.log" 2>&1; rc=$?
 rec mac-quarantined-drive $rc
+if [[ $rc == 0 ]]; then node "$here/tools.mjs" "$out/mac-quarantined" 9333 > "$out/mac-quarantined/tools.log" 2>&1; echo $? > "$out/mac-quarantined/tools.rc"; fi
 screencapture -x "$out/after-quarantined-open.png" 2>/dev/null
 xattr -p com.apple.quarantine "$app" > "$out/quarantine-after-open.txt" 2>&1
 stop
@@ -80,6 +81,7 @@ else
   open -n "$app" --args --remote-debugging-port=9333 --lang=zh-TW > "$out/open.txt" 2>&1
   mkdir -p "$out/mac"
   node "$here/drive.mjs" "$out/mac" 9333 mac > "$out/mac/drive.log" 2>&1; rec mac/drive $?
+  node "$here/tools.mjs" "$out/mac" 9333 > "$out/mac/tools.log" 2>&1; rec mac/tools $?
   echo quarantine-removed > "$out/mac/launch-mode.txt"
   stop
 fi

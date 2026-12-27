@@ -110,18 +110,25 @@ try {
   report.screens.about = await ev(`(${dialog})?.innerText.slice(0, 3000) || null`);
   await shot("about");
 
-  // The tool list the bots get is built per turn; a fresh install has no bot, so this is read only when one exists.
-  report.toolList = await ev(`(async () => {
+  // The system-prompt preview of the default bot (a preview, not the tool list: tools.mjs reads the real list).
+  report.promptPreview = await ev(`(async () => {
     try {
-      const r = await fetch("/api/bots", { credentials: "same-origin" });
+      const r = await fetch("/api/bots");
       if (!r.ok) return { readable: false, why: "GET /api/bots " + r.status };
       const body = await r.json();
       const bots = Array.isArray(body) ? body : Array.isArray(body?.bots) ? body.bots : [];
-      if (!bots.length) return { readable: false, why: "no bot on a fresh install" };
+      if (!bots.length) return { readable: false, why: "no bot" };
       const p = await fetch("/api/bots/" + encodeURIComponent(bots[0].id) + "/system-prompt");
       if (!p.ok) return { readable: false, why: "system-prompt " + p.status };
-      const text = JSON.stringify(await p.json());
-      return { readable: true, bot: bots[0].id, mentionsGenerateFile: text.includes("generate_file") };
+      const preview = await p.json();
+      const hits = [];
+      const walk = (v, path) => {
+        if (typeof v === "string") { const i = v.indexOf("generate_file"); if (i >= 0) hits.push({ path, snippet: v.slice(Math.max(0, i - 160), i + 80) }); }
+        else if (Array.isArray(v)) v.forEach((x, k) => walk(x, path + "[" + k + "]" + (x && x.id ? "(" + x.id + ")" : "")));
+        else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) walk(x, path + "." + k);
+      };
+      walk(preview, "");
+      return { readable: true, hits: hits.filter((h) => /sections/.test(h.path)).slice(0, 6), hitCount: hits.length };
     } catch (e) { return { readable: false, why: String(e) }; }
   })()`);
 } catch (e) {
