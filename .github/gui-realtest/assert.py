@@ -10,8 +10,9 @@ out = pathlib.Path(sys.argv[1])
 platform = sys.argv[2]
 VERSION = "woowtechbot 0.1.8"
 CORE = "核心 OpenMausBot 0.1.219"
+OUR_REPO = "https://github.com/WOOWTECH/Woow_desktop_woowtechbot"
+UPSTREAM_REPO = "https://github.com/milind-soni/OpenMausBot"
 checks, info = [], {}
-LINUX_RUN = "52077691239"  # linux.sh still pins that run
 
 
 def text(name):
@@ -42,6 +43,17 @@ def gui(d):
     check(f"{d}: About shows '{VERSION}'", VERSION in about, about)
     check(f"{d}: About shows '{CORE}'", CORE in about, about)
     check(f"{d}: Settings > This app shows '{VERSION}'", VERSION in app_page, app_page[:300])
+    links = {x.get("label"): x.get("href") for x in (r.get("aboutLinks") or [])}
+    check(f"{d}: About's GitHub link opens {OUR_REPO}", links.get("GitHub") == OUR_REPO, json.dumps(links, ensure_ascii=False))
+    check(f"{d}: About keeps an OpenMausBot link to {UPSTREAM_REPO}", links.get("OpenMausBot") == UPSTREAM_REPO, json.dumps(links, ensure_ascii=False))
+    lic = [h for label, h in links.items() if label in ("授權", "License")]
+    check(f"{d}: About's License link stays upstream's", bool(lic) and all(h.startswith(UPSTREAM_REPO) for h in lic), json.dumps(lic))
+    brand = r.get("brand") or {}
+    check(f"{d}: the bundled server's /api/brand names {OUR_REPO}", brand.get("repository") == OUR_REPO, json.dumps(brand))
+    if platform == "linux":
+        calls = text(f"{d}/xdg-open-calls.txt")
+        check(f"{d}: clicking About's GitHub hands {OUR_REPO} to xdg-open", r.get("clickedGitHub") is True and calls.splitlines() == [OUR_REPO],
+              f"clicked={r.get('clickedGitHub')} calls={calls!r}")
     tp = out / d / "tools.json"
     tools = json.loads(tp.read_text()) if tp.exists() else {}
     bots = tools.get("bots") or {}
@@ -59,11 +71,11 @@ def gui(d):
                "languages": (screens.get("welcome") or {}).get("languages"), "tool_list": tool_info,
                "system_prompt_generate_file_snippets": snippets, "prompt_preview": r.get("promptPreview"),
                "shots": [pathlib.Path(s).name for s in r.get("shots", [])], "page_url": r.get("pageUrl"),
-               "waited_secs": r.get("waitedSecs"), "about_via": r.get("aboutVia")}
+               "waited_secs": r.get("waitedSecs"), "about_via": r.get("aboutVia"), "about_links": links, "brand": brand}
 
 
 check("SHA256SUMS file verifies", rc("sha256-check") == 0, text("sha256-check.txt"))
-check(f"hashes equal the ones recorded for build run {text('build-run.txt') or LINUX_RUN}", rc("sha256-pinned") == 0, text("sha256-pinned.txt"))
+check(f"hashes equal the ones recorded for build run {text('build-run.txt')}", rc("sha256-pinned") == 0 and bool(text("build-run.txt")), text("sha256-pinned.txt"))
 
 if platform == "linux":
     gui("appimage")

@@ -9,23 +9,30 @@ here="$(cd "$(dirname "$0")" && pwd -P)"
 version=0.1.8
 appimage="$pkg/woowtechbot-$version-x86_64.AppImage"
 deb="$pkg/woowtechbot-$version-amd64.deb"
-# The hashes recorded for build run 52077691239 (SHA256SUMS-linux-x64.txt of that run).
-pinned_appimage=e5e80332b8243003986a9261923be0f72caad0a58409833303a4547188b81645
-pinned_deb=e3f380ab509cf2fb3c5c76f06d970160bfde1603b81b6cb22acd1c9cb7532a6b
+# The build run and the hashes recorded for it (SHA256SUMS-linux-x64.txt in that run's log), set by the workflow.
+run_id="${LINUX_RUN_ID:?LINUX_RUN_ID}"
+pinned="${LINUX_PINNED_SHA256:?LINUX_PINNED_SHA256}"
+echo "$run_id" > "$out/build-run.txt"
 
 rec() { echo "$2" > "$out/$1.rc"; }
 
 (cd "$pkg" && sha256sum -c SHA256SUMS-linux-x64.txt) > "$out/sha256-check.txt" 2>&1; rec sha256-check $?
-{
-  echo "appimage $(sha256sum "$appimage" | cut -d' ' -f1) pinned $pinned_appimage"
-  echo "deb $(sha256sum "$deb" | cut -d' ' -f1) pinned $pinned_deb"
-} > "$out/sha256-pinned.txt"
-[[ "$(sha256sum "$appimage" | cut -d' ' -f1)" == "$pinned_appimage" && "$(sha256sum "$deb" | cut -d' ' -f1)" == "$pinned_deb" ]]; rec sha256-pinned $?
+(cd "$pkg" && echo "$pinned" | sha256sum -c -) > "$out/sha256-pinned.txt" 2>&1; rec sha256-pinned $?
 
 Xvfb :99 -screen 0 1440x900x24 -nolisten tcp > "$out/xvfb.log" 2>&1 &
 xvfb_pid=$!
 sleep 2
 export SCREEN_SHOT_CMD="import -display :99 -window root"
+
+# A stand-in xdg-open first on the app's PATH: it only writes down what the app asks the desktop to open (About's
+# GitHub link is clicked once per package), so no browser starts on the runner.
+fakebin="$(mktemp -d)"
+cat > "$fakebin/xdg-open" <<EOF
+#!/bin/sh
+printf '%s\n' "\$*" >> "$out/xdg-open-calls.txt"
+EOF
+chmod 755 "$fakebin/xdg-open"
+export CLICK_GITHUB=1
 
 app_pid=""
 start() { # NAME EXE [ARGS...]: start the app in its own session with a fresh HOME
@@ -33,7 +40,8 @@ start() { # NAME EXE [ARGS...]: start the app in its own session with a fresh HO
   local d="$out/$name" h; mkdir -p "$d"; h="$(mktemp -d)"; mkdir -p "$h/home/.config" "$h/home/.local/share" "$h/run" "$h/tmp"; chmod 700 "$h/run"
   echo "$h" > "$d/home-dir"
   printf '%s\n' "$exe" "$@" > "$d/command.txt"
-  setsid env -i PATH=/usr/local/bin:/usr/bin:/bin DISPLAY=:99 HOME="$h/home" XDG_CONFIG_HOME="$h/home/.config" \
+  : > "$out/xdg-open-calls.txt"
+  setsid env -i PATH="$fakebin":/usr/local/bin:/usr/bin:/bin DISPLAY=:99 HOME="$h/home" XDG_CONFIG_HOME="$h/home/.config" \
     XDG_DATA_HOME="$h/home/.local/share" XDG_RUNTIME_DIR="$h/run" TMPDIR="$h/tmp" LANG=C.UTF-8 LANGUAGE=zh_TW:zh \
     APPIMAGE_EXTRACT_AND_RUN=1 \
     "$exe" --disable-gpu --password-store=basic --remote-debugging-port=9333 --lang=zh-TW "$@" > "$d/app.log" 2>&1 &
@@ -58,6 +66,7 @@ scheme_check() { # NAME: what this user's desktop would open woowtechbot:// with
 chmod +x "$appimage"
 start appimage "$appimage" --no-sandbox
 node "$here/drive.mjs" "$out/appimage" 9333 appimage > "$out/appimage/drive.log" 2>&1; rec appimage/drive $?
+cp "$out/xdg-open-calls.txt" "$out/appimage/xdg-open-calls.txt"
 node "$here/tools.mjs" "$out/appimage" 9333 > "$out/appimage/tools.log" 2>&1; rec appimage/tools $?
 scheme_check appimage
 stop
@@ -80,6 +89,7 @@ if [[ $rc == 2 ]]; then
   echo no-sandbox > "$out/deb/sandbox-mode.txt"
 fi
 rec deb/drive $rc
+cp "$out/xdg-open-calls.txt" "$out/deb/xdg-open-calls.txt"
 node "$here/tools.mjs" "$out/deb" 9333 > "$out/deb/tools.log" 2>&1; rec deb/tools $?
 scheme_check deb
 stop

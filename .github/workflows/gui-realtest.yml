@@ -1,9 +1,7 @@
 # GUI check of already-built packages on GitHub runners. Runs only for a push to this test branch; builds and publishes
-# nothing.
-# - Mac: the dmg/app from build run MAC_RUN_ID (the app inside the dmg now carries its own notarization ticket).
-# - Ubuntu x64: not run again. The Linux packages come from the same sources as build run 52077691239 (head a332242a):
-#   every change since then is in the Mac signing/notarization scripts, the Mac job of build.yml, README and CHANGELOG,
-#   so the Linux result of GUI run 52091903140 (20/20) still stands; the job is kept but switched off.
+# nothing. Both jobs test build run BUILD_RUN_ID (PR #1 head with core rev3): the Ubuntu x64 AppImage and deb, and the
+# Mac dmg/zip, each checked against the hashes that run recorded, then walked to About (version line, and where About's
+# GitHub link goes).
 name: GUI real test (test branch)
 
 on:
@@ -11,12 +9,17 @@ on:
     branches: [test/gui-realtest-20261227]
 
 env:
-  MAC_RUN_ID: "52109902144"
+  BUILD_RUN_ID: "52124711182"
+  MAC_RUN_ID: "52124711182"
+  LINUX_RUN_ID: "52124711182"
   MAC_PINNED_SHA256: |-
-    4fd2c3cb84813face39ebb6c3497b33f7f82ad1acc94b945959e71c24cd643da  woowtechbot-0.1.8-arm64.dmg
-    0ff678c3841da685b404df6b975dd6cf2bd454a233caba1ecbd8f418d4198d8f  woowtechbot-0.1.8-x64.dmg
-    8ce8f8f81ed4f1c2ae29d550271c15daca753e784658845efeb3f273098250e9  woowtechbot-0.1.8-arm64.zip
-    d6ddd73833abd69fd8b7280cb25b1340a4c0e6ec4b4b92a4d04b11e0c3cab269  woowtechbot-0.1.8-x64.zip
+    1de72dc1e6e5ea42538e239c40525a20e67ab35d3f34bfc1441f8ef27b79616b  woowtechbot-0.1.8-arm64.dmg
+    f9012f898214a0633f45123f1ce90136043077baf5c2ab0fd7221dc191e336d8  woowtechbot-0.1.8-x64.dmg
+    05a1756fea3eda0c4fc71d332bd98316e1dc8d7a6bf7d1b04e3518d48682d13d  woowtechbot-0.1.8-arm64.zip
+    ffc1d419cdf40a451ecc0ed2ce7dc1bc082fa386d393145d67eee0d2f9e58492  woowtechbot-0.1.8-x64.zip
+  LINUX_PINNED_SHA256: |-
+    3a8554cec10f9047b1cc2c7d367ae8f92f0d30ba7edc4b01585e857575e04e3c  woowtechbot-0.1.8-x86_64.AppImage
+    e2e04968bed343748ceb334f093bee0cdb2d29d964fa513fc408432559982532  woowtechbot-0.1.8-amd64.deb
 
 permissions:
   contents: read
@@ -25,7 +28,6 @@ permissions:
 jobs:
   linux:
     name: Ubuntu 24.04 x64 (AppImage + deb on Xvfb)
-    if: false  # see the note at the top: the Linux result of GUI run 52091903140 stands
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -39,7 +41,7 @@ jobs:
         with:
           name: woowtechbot-linux-x64
           path: ${{ runner.temp }}/pkg
-          run-id: 52077691239
+          run-id: ${{ env.LINUX_RUN_ID }}
           github-token: ${{ github.token }}
       - name: Display, fonts and desktop tools
         run: |

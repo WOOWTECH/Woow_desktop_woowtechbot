@@ -117,6 +117,38 @@ try {
   report.screens.about = await ev(`(${dialog})?.innerText.slice(0, 3000) || null`);
   await shot("about");
 
+  // Where About's links go. The links are buttons that open their address on click, so the address is read from the
+  // rendered component's props (React keeps them on the DOM node's fiber); the server's /api/brand says which repository
+  // the page was given. Then the same addresses are drawn over the dialog (marked as a test note) for a second picture.
+  report.aboutLinks = await ev(`(() => {
+    const d = ${dialog};
+    if (!d) return null;
+    return [...d.querySelectorAll("button")].map((b) => {
+      const key = Object.keys(b).find((k) => k.startsWith("__reactFiber$"));
+      let f = key ? b[key] : null, href = null;
+      for (let i = 0; f && i < 6 && !href; i++, f = f.return) if (f.memoizedProps && typeof f.memoizedProps.href === "string") href = f.memoizedProps.href;
+      return { label: (b.textContent || "").trim(), href };
+    }).filter((x) => x.href);
+  })()`);
+  report.brand = await ev(`fetch("/api/brand").then((r) => r.json()).then((b) => ({ repository: b.repository ?? null, editionVersion: b.editionVersion ?? null })).catch((e) => ({ error: String(e) }))`);
+  await ev(`(() => {
+    const d = ${dialog};
+    if (!d) return false;
+    const note = document.createElement("pre");
+    note.setAttribute("data-gui-realtest-note", "");
+    note.style.cssText = "position:fixed;left:8px;bottom:8px;z-index:99999;margin:0;padding:8px 10px;max-width:96vw;white-space:pre-wrap;font:12px/1.45 monospace;background:#fff8c5;color:#111;border:1px solid #d4a72c;border-radius:6px";
+    note.textContent = ${JSON.stringify(["GUI 實測註記（不是 app 的畫面）：關於視窗各連結的目標", ...(report.aboutLinks || []).map((l) => `${l.label} → ${l.href}`)].join("\n"))};
+    document.body.appendChild(note);
+    return true;
+  })()`);
+  await shot("about-links");
+  await ev(`document.querySelector("[data-gui-realtest-note]")?.remove()`);
+  if (process.env.CLICK_GITHUB === "1") {
+    // Linux: a stand-in xdg-open on the app's PATH writes down the address the app hands to the desktop.
+    report.clickedGitHub = await click(findJs("[role=dialog] button", ["GitHub"]));
+    await sleep(3000);
+  }
+
   // The system-prompt preview of the default bot (a preview, not the tool list: tools.mjs reads the real list).
   report.promptPreview = await ev(`(async () => {
     try {
