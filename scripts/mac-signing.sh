@@ -44,6 +44,10 @@ case "$cmd" in
       export CSC_IDENTITY_AUTO_DISCOVERY=false ARGS="-c.mac.identity=- -c.mac.hardenedRuntime=false"
     fi
     unset APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD
+    # electron-builder skips signing altogether on pull request builds, which leaves an app whose signature does not
+    # verify (not even ad-hoc). Sign anyway: GitHub gives no secrets to pull requests from forks, so a fork's build has no
+    # certificate here and gets the ad-hoc identity; a certificate is only present for this repository's own branches.
+    export CSC_FOR_PULL_REQUEST=true
     bash "$here/build-desktop.sh" "$src" all-mac
     ;;
   notarize)
