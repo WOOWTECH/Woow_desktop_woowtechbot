@@ -90,12 +90,28 @@ stop
 
 # 2. deb, installed with dpkg -i and started from /opt with Electron's own sandbox; --no-sandbox only if that fails.
 #    The package refuses an /opt that is not root:root 0755 (as on a stock Ubuntu); the runner image's differs, so set it.
+#    The repo's scripts/check-deb-install.sh does it the way a person does (dpkg -i, then apt-get -f only for missing
+#    dependencies) and checks what the post-install script set up: configured, chrome-sandbox 4755, this architecture's
+#    browser executable 755, browser AppArmor policy installed and loaded.
 stat -c '%U:%G %a' /opt > "$out/opt-before.txt" 2>&1
-sudo chown root:root /opt && sudo chmod 0755 /opt
-sudo dpkg -i "$deb" > "$out/dpkg-install.txt" 2>&1; rc=$?
-if [[ $rc != 0 ]]; then sudo apt-get install -f -y >> "$out/dpkg-install.txt" 2>&1; rc=$?; fi
-rec dpkg-install $rc
+bash "$here/../../scripts/check-deb-install.sh" "$pkg" "$arch" > "$out/dpkg-install.txt" 2>&1; rec dpkg-install $?
+dpkg-query -W -f='${db:Status-Abbrev}|${Status}|${Version}\n' woowtechbot > "$out/dpkg-status.txt" 2>&1
 { dpkg -s woowtechbot | grep -E '^(Status|Version):'; stat -c '%U:%G %a %n' /opt/woowtechbot/chrome-sandbox; grep -E '^(Exec|MimeType)=' /usr/share/applications/com.openmausbot.app.desktop; } > "$out/deb-installed.txt" 2>&1
+{ echo "userns restriction: $(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null || echo n/a)"
+  sudo aa-status 2>/dev/null | grep -E 'woowtechbot|profiles are'; } > "$out/aa-status.txt" 2>&1
+# The bot's packaged headless browser started as the normal runner user (not root) with its own user-namespace sandbox:
+# on Ubuntu 24.04 that only works when the package's AppArmor profile attaches to this architecture's executable.
+# Control: the same files copied outside /opt must be refused a sandbox, which shows the check can fail.
+case "$arch" in x64) chrome_dir=chrome-headless-shell-linux64 ;; arm64) chrome_dir=chrome-headless-shell-linux-arm64 ;; esac
+browser="/opt/woowtechbot/resources/browser-engine/chrome/$chrome_dir/chrome-headless-shell"
+browse() { # NAME EXE
+  local h; h="$(mktemp -d)"
+  { id -un; } > "$out/$1-user.txt" 2>&1
+  env -i PATH=/usr/bin:/bin HOME="$h" timeout 90 "$2" --disable-gpu --dump-dom 'data:text/html,<p id="x">sandbox-ok</p>' > "$out/$1.txt" 2>&1; rec "$1" $?
+}
+browse browser-installed "$browser"
+copy="$(mktemp -d)/$chrome_dir"; cp -a "$(dirname "$browser")" "$copy"
+browse browser-copy-outside-opt "$copy/chrome-headless-shell"
 start deb /opt/woowtechbot/woowtechbot
 WAIT_SECS=120 node "$here/drive.mjs" "$out/deb" 9333 deb > "$out/deb/drive.log" 2>&1; rc=$?
 echo sandbox > "$out/deb/sandbox-mode.txt"

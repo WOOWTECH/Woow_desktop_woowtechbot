@@ -85,12 +85,27 @@ info["launch_network"] = text("launch-network.txt")[-1500:]
 
 if platform == "linux":
     gui("appimage")
-    check("deb installs with dpkg -i", rc("dpkg-install") == 0, text("dpkg-install.txt")[-400:])
+    di = text("dpkg-install.txt")
+    check("deb installs (dpkg -i, apt-get -f only for dependencies) and its post-install setup is in place (check-deb-install.sh)",
+          rc("dpkg-install") == 0 and "ok: the " in di, di[-600:])
+    st = text("dpkg-status.txt")
+    check("dpkg status of woowtechbot is 'ii' (install ok installed)", st.startswith("ii") and "install ok installed" in st, st)
+    aa = text("aa-status.txt")
+    check("browser AppArmor policy woowtechbot-browser is loaded", "ok: browser AppArmor policy loaded" in di
+          and any(l.strip() == "woowtechbot-browser" for l in aa.splitlines()), aa)
+    check("packaged headless browser runs as the normal user with its own sandbox (AppArmor profile attaches)",
+          rc("browser-installed") == 0 and "sandbox-ok" in text("browser-installed.txt") and text("browser-installed-user.txt") != "root",
+          f"user={text('browser-installed-user.txt')} rc={rc('browser-installed')} " + text("browser-installed.txt")[-300:])
+    check("control: the same browser copied outside /opt is refused a sandbox", "sandbox-ok" not in text("browser-copy-outside-opt.txt"),
+          text("browser-copy-outside-opt.txt")[-300:])
     gui("deb")
     handler = text("deb/xdg-mime.txt")
     check("deb: woowtechbot:// opens com.openmausbot.app.desktop (xdg-mime)", handler == "com.openmausbot.app.desktop", handler)
     info["opt_before"] = text("opt-before.txt")
     info["deb_installed"] = text("deb-installed.txt")
+    info["dpkg_status"] = text("dpkg-status.txt")
+    info["aa_status"] = text("aa-status.txt")
+    info["browser_copy_outside_opt_tail"] = text("browser-copy-outside-opt.txt")[-300:]
     info["deb_sandbox_mode"] = text("deb/sandbox-mode.txt")
     info["appimage_xdg_mime"] = text("appimage/xdg-mime.txt")
     info["appimage_user_mimeapps"] = text("appimage/user-mimeapps.list")
@@ -123,6 +138,13 @@ elif platform == "mac":
           rc("syspolicy-check") == 0 and "Fatal" not in sp, sp)
     urls = text("url-types.txt")
     check("app: CFBundleURLSchemes has woowtechbot", rc("url-types") == 0 and '"woowtechbot"' in urls, urls)
+    if text("mac/launch-mode.txt") == "quarantine-removed":
+        for when in ("before-walk", "after-walk"):
+            w = text(f"windows-{when}.txt")
+            owners = [l.split("\t")[0] for l in w.splitlines() if l.strip()]
+            check(f"no macOS downloaded-app prompt on screen {when.replace('-', ' ')} (screenshots not covered)",
+                  rc(f"windows-{when}") == 0 and bool(owners) and "CoreServicesUIAgent" not in owners, w[-500:])
+        info["prompt_dismiss"] = text("prompt-dismiss.txt")
     gui("mac")
     info["launch_mode"] = text("mac/launch-mode.txt")
     info["quarantined_first_open"] = {"drive_rc": rc("mac-quarantined-drive"), "errors": report("mac-quarantined").get("errors"),

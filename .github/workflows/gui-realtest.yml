@@ -11,7 +11,7 @@ on:
 
 env:
   RELEASE_TAG: v0.1.8
-  PKG_SOURCE: "draft release v0.1.8"
+  PKG_SOURCE: "draft release v0.1.8 (tag on main a0675d9e, Release run 52151207272)"
   MAC_PINNED_SHA256: |-
     8e97f81578c417cae5693890d0b065c83d177007230e701186a12a44842162d1  woowtechbot-0.1.8-arm64.dmg
     8672485680d92b0a98bcb1ef9b14fbc7833befea1b629cb17f001c61c76d86b1  woowtechbot-0.1.8-x64.dmg
@@ -118,6 +118,7 @@ jobs:
   # sandbox as a normal user. Builds nothing; reads that run's artifacts.
   pr2-deb:
     name: PR 2 build ${{ matrix.arch }} deb (install + browser sandbox)
+    if: ${{ contains(github.event.head_commit.message, '[pr2-only]') }}
     strategy:
       fail-fast: false
       matrix:

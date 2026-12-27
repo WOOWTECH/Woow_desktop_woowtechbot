@@ -84,6 +84,27 @@ stop() {
   pkill -KILL -f "$app/Contents/" 2>/dev/null; pkill -KILL -f "open -n $app" 2>/dev/null; sleep 2
 }
 
+prompt_on_screen() { bash "$here/screen-windows.sh" 2>/dev/null | cut -f1 | grep -qx CoreServicesUIAgent; }
+dismiss_prompt() { # take macOS's downloaded-app confirmation off the screen; log to prompt-dismiss.txt
+  local log="$out/prompt-dismiss.txt" i
+  : > "$log"
+  for i in 1 2 3 4 5 6 7 8; do
+    if ! prompt_on_screen; then echo "round $i: no download prompt on screen" >> "$log"; rec prompt-dismiss 0; return 0; fi
+    echo "round $i: download prompt on screen" >> "$log"
+    to 15 osascript -e 'tell application "System Events" to tell process "CoreServicesUIAgent"' \
+      -e 'repeat with b in {"Cancel", "取消"}' -e 'try' -e 'click button (b as text) of window 1' -e 'return "clicked " & b' \
+      -e 'end try' -e 'end repeat' -e 'return "no button clicked"' -e 'end tell' >> "$log" 2>&1
+    sleep 3
+    prompt_on_screen || continue
+    pkill -KILL -f "$app/Contents/MacOS/" >> "$log" 2>&1; pkill -KILL -f "open -n $app" >> "$log" 2>&1
+    killall -KILL CoreServicesUIAgent >> "$log" 2>&1; sudo killall -KILL CoreServicesUIAgent >> "$log" 2>&1
+    echo "ended the prompt process and any held launch" >> "$log"
+    sleep 4
+  done
+  prompt_on_screen && { echo "download prompt still on screen" >> "$log"; rec prompt-dismiss 1; return 1; }
+  echo "no download prompt on screen" >> "$log"; rec prompt-dismiss 0
+}
+
 # Every DNS query on the machine from here until the app is stopped: a fresh start may look up none of upstream's hosted
 # services (the README's upstream-domains section). mDNSResponder asks the runner's resolver over the network, so the
 # queries are on the wire whichever process made them.
@@ -114,14 +135,18 @@ if [[ $rc == 0 ]]; then
   cp -R "$out/mac-quarantined" "$out/mac"
   rec mac/drive 0; echo quarantined > "$out/mac/launch-mode.txt"
 else
-  # The confirmation waits for a click no runner can give; start once more without the attribute.
+  # The confirmation waits for a click no runner can give; start once more without the attribute. First take the
+  # left-over confirmation off the screen (answer Cancel, so the quarantined launch is refused, or end the prompt and
+  # the held launch), so it does not sit on top of the app in the screenshots; record that it is gone.
   echo "second open without quarantine"
-  killall CoreServicesUIAgent 2>/dev/null
+  dismiss_prompt
   xattr -dr com.apple.quarantine "$app"
+  bash "$here/screen-windows.sh" > "$out/windows-before-walk.txt" 2>&1; rec windows-before-walk $?
   open -n "$app" --args --remote-debugging-port=9333 --lang=zh-TW > "$out/open.txt" 2>&1 &
   open_pid=$!
   mkdir -p "$out/mac"
   to 400 node "$here/drive.mjs" "$out/mac" 9333 mac > "$out/mac/drive.log" 2>&1; rec mac/drive $?
+  bash "$here/screen-windows.sh" > "$out/windows-after-walk.txt" 2>&1; rec windows-after-walk $?
   to 400 node "$here/tools.mjs" "$out/mac" 9333 > "$out/mac/tools.log" 2>&1; rec mac/tools $?
   echo quarantine-removed > "$out/mac/launch-mode.txt"
   stop
