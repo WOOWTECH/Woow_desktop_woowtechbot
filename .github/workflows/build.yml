@@ -33,6 +33,52 @@ jobs:
         run: python3 scripts/check-secrets.py
       - name: Patches match the lock files and give the recorded source tree
         run: bash scripts/prepare-source.sh "$RUNNER_TEMP/src"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Sentences about upstream's phone app name MausBot after the rebrand
+        run: |
+          sh branding/rebrand.sh "$RUNNER_TEMP/src" --skip-code
+          node scripts/check-phone-app-wording.mjs "$RUNNER_TEMP/src"
+
+  electron-tests:
+    name: Upstream Electron unit tests (with the desktop patches)
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Enable corepack (the pnpm version pinned by upstream's package.json)
+        run: corepack enable
+      - name: Prepare the patched source
+        run: bash scripts/prepare-source.sh "$RUNNER_TEMP/src"
+      - name: Install dependencies
+        working-directory: ${{ runner.temp }}/src
+        env:
+          COREPACK_ENABLE_DOWNLOAD_PROMPT: 0
+        run: corepack pnpm install --frozen-lockfile
+      - name: Prepare the Electron runtime the tests import
+        working-directory: ${{ runner.temp }}/src
+        run: node --input-type=commonjs -e "require('electron')"
+      - name: node --test electron/*.node-test.mjs
+        working-directory: ${{ runner.temp }}/src
+        timeout-minutes: 15
+        run: node --test --test-concurrency=2 electron/*.node-test.mjs
+      # The vitest files of electron/ and of the pages the desktop patches change (About, the Settings version lines, the
+      # welcome, Add a device). *.electron.test.mjs files start a real Electron and a terminal, so they stay out.
+      - name: vitest electron/ and the pages the desktop patches change
+        working-directory: ${{ runner.temp }}/src
+        timeout-minutes: 15
+        run: >-
+          corepack pnpm exec vitest run --maxWorkers=2 --exclude 'electron/*.electron.test.mjs'
+          electron/ src/components/AboutDialog src/lib/app-links src/components/onboarding/WelcomeFlow
+          src/components/settings/pages/DevicesPage src/components/devices src/components/UpdateIndicator
+          src/components/settings/SettingsPageHeader src/components/settings/SettingsNav
 
   linux:
     name: Ubuntu ${{ matrix.arch }} (AppImage, deb)
@@ -68,6 +114,11 @@ jobs:
         run: bash scripts/build-desktop.sh "$RUNNER_TEMP/src" ${{ matrix.steps }}
       - name: Check the packages
         run: bash scripts/check-linux-packages.sh "$RUNNER_TEMP/src/release" ${{ matrix.arch }}
+      - name: A fresh launch contacts none of upstream's hosted services
+        if: matrix.arch == 'x64'
+        run: |
+          sudo apt-get install -y --no-install-recommends xvfb xauth strace
+          bash scripts/check-launch-network.sh "$RUNNER_TEMP/src/release" 90
       - uses: actions/upload-artifact@v4
         with:
           name: woowtechbot-linux-${{ matrix.arch }}
@@ -108,17 +159,21 @@ jobs:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
         run: bash scripts/mac-signing.sh build "$RUNNER_TEMP/src"
-      - name: Notarize and staple (only with the Apple API key)
+      # Notarize and staple the apps, put the stapled apps into the dmgs, sign the dmgs again (hence the certificate),
+      # then notarize and staple the dmgs.
+      - name: Notarize and staple the apps, rebuild and notarize the dmgs (only with the Apple API key)
         if: steps.signing.outputs.signed == 'true'
         env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: bash scripts/mac-signing.sh notarize "$RUNNER_TEMP/src"
-      - name: Check the apps
+      - name: Check the apps and the apps inside the dmgs
         run: bash scripts/check-mac-apps.sh "$RUNNER_TEMP/src" "${{ steps.signing.outputs.signed }}"
-      - name: Remove the signing keychain
+      - name: Remove the notarization key and the dmg signing keychain
         if: always()
         run: bash scripts/mac-signing.sh cleanup
       - uses: actions/upload-artifact@v4

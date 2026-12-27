@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Check the Linux packages electron-builder made, then add the stable-named copies and the checksum list a release
-# carries. Usage: scripts/check-linux-packages.sh RELEASE_DIR x64|arm64
+# Check the Linux packages electron-builder made, then write the checksum list of exactly those two files (the release
+# workflow adds the stable-named copies for /releases/latest/download/ links when it drafts a release).
+# Usage: scripts/check-linux-packages.sh RELEASE_DIR x64|arm64
 set -euo pipefail
 umask 022
 rel="$(cd "${1:?usage: check-linux-packages.sh RELEASE_DIR x64|arm64}" && pwd -P)"
@@ -9,8 +10,8 @@ root="$(cd "$(dirname "$0")/.." && pwd -P)"
 version="${DESKTOP_VERSION:-$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["desktop_version"])' "$root/desktop.lock.json")}"
 core="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["upstream_version"])' "$root/core.lock.json")"
 case "$arch" in
-  x64) deb_arch=amd64; img_arch=x86_64; stable_img=woowtechbot.AppImage ;;
-  arm64) deb_arch=arm64; img_arch=arm64; stable_img=woowtechbot-arm64.AppImage ;;
+  x64) deb_arch=amd64; img_arch=x86_64 ;;
+  arm64) deb_arch=arm64; img_arch=arm64 ;;
   *) echo "unknown arch $arch" >&2; exit 2 ;;
 esac
 fail() { echo "::error::$*" >&2; exit 1; }
@@ -48,12 +49,14 @@ grep -qx 'StartupWMClass=com.openmausbot.app' "$desktop" || fail "desktop entry 
 grep -qx 'Categories=Network;Chat;' "$desktop" || fail "desktop entry Categories"
 if command -v desktop-file-validate >/dev/null; then out=$(desktop-file-validate "$desktop" 2>&1) || fail "desktop entry does not validate: $out"; [[ -z "$out" ]] || fail "desktop-file-validate: $out"; fi
 grep -qx 'Exec=/opt/woowtechbot/woowtechbot %U' "$desktop" || grep -q '^Exec=/opt/woowtechbot/woowtechbot' "$desktop" || fail "desktop entry Exec"
+# The link scheme is this edition's own: the upstream app keeps openmausbot://.
+grep -qx 'MimeType=x-scheme-handler/woowtechbot;' "$desktop" || fail "desktop entry MimeType is not x-scheme-handler/woowtechbot: $(grep '^MimeType=' "$desktop" || echo none)"
 update="$tmp/deb/opt/woowtechbot/resources/app-update.yml"
 [[ -f "$update" ]] || fail "missing app-update.yml"
 grep -qx 'owner: WOOWTECH' "$update" || fail "app-update.yml owner is not WOOWTECH"
 grep -qx 'repo: Woow_desktop_woowtechbot' "$update" || fail "app-update.yml repo is not Woow_desktop_woowtechbot"
-# updaterCacheDirName is electron-builder's own `<package.json name>-updater` (a cache folder name, not a source).
-if grep -v '^updaterCacheDirName:' "$update" | grep -qi 'milind-soni\|OpenMausBot'; then fail "app-update.yml points upstream"; fi
+grep -qx 'updaterCacheDirName: woowtechbot-updater' "$update" || fail "app-update.yml updaterCacheDirName is not woowtechbot-updater"
+if grep -qi 'milind-soni\|OpenMausBot' "$update"; then fail "app-update.yml names upstream"; fi
 for lic in OpenMausBot-LICENSE.txt OpenMausBot-NOTICE.txt woowtechbot-NOTICE.txt; do
   [[ -f "$tmp/deb/opt/woowtechbot/resources/licenses/$lic" ]] || fail "missing licenses/$lic"
 done
@@ -72,15 +75,15 @@ with open(path, "rb") as f:
     entry = header["files"]["package.json"]
     f.seek(base + int(entry["offset"]))
     pkg = json.loads(f.read(entry["size"]))
+assert pkg.get("name") == "woowtechbot", pkg.get("name")
 assert pkg.get("version") == version, pkg.get("version")
 assert pkg.get("woowtechbotCoreVersion") == core, pkg.get("woowtechbotCoreVersion")
 assert "WOOWTECH/Woow_desktop_woowtechbot" in pkg.get("homepage", ""), pkg.get("homepage")
-print(f"packaged package.json: version {pkg['version']}, core {pkg['woowtechbotCoreVersion']}, homepage {pkg['homepage']}")
+print(f"packaged package.json: name {pkg['name']}, version {pkg['version']}, core {pkg['woowtechbotCoreVersion']}, homepage {pkg['homepage']}")
 PY
 
-# Stable names for the README's /releases/latest/download/ links, and the checksums
-cp "$img" "$rel/$stable_img"; chmod 0755 "$rel/$stable_img" "$img"
-cp "$deb" "$rel/woowtechbot-$deb_arch.deb"
-( cd "$rel" && sha256sum "$(basename "$img")" "$(basename "$deb")" "$stable_img" "woowtechbot-$deb_arch.deb" > "SHA256SUMS-linux-$arch.txt" )
+# The checksums of the two packages, and nothing else: `sha256sum -c SHA256SUMS-linux-<arch>.txt` checks every line.
+chmod 0755 "$img"
+( cd "$rel" && sha256sum "$(basename "$img")" "$(basename "$deb")" > "SHA256SUMS-linux-$arch.txt" && sha256sum -c --quiet "SHA256SUMS-linux-$arch.txt" )
 cat "$rel/SHA256SUMS-linux-$arch.txt"
 echo "Linux $arch packages: ok"

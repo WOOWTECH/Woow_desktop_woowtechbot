@@ -3,9 +3,12 @@
   "core_version": "0.1.219",
   "patches": {
     "0040-desktop-brand-packaging.patch": "ba9dcee41fc0d0de0816873d3c3e2285a55bfdc523e8bef45bb74c0fb6515d58",
-    "0041-desktop-electron-names.patch": "1fff3225a5224494c97d929cbb97a9d5230a63c32d3b4c4919cdb54d3e989773",
-    "0042-desktop-hide-cloud-card.patch": "cf50d66f23c3380e08f23ea6f3112fde817339bb47cad266fe7ec1862750094d"
+    "0041-desktop-electron-names.patch": "2147c395bb777fe60705a2f1c911d8302585fa71bf3031240c62122d0a793414",
+    "0042-desktop-hide-cloud-card.patch": "cf50d66f23c3380e08f23ea6f3112fde817339bb47cad266fe7ec1862750094d",
+    "0043-desktop-edition-settings.patch": "396861b02c25fb14f71ee702bf55c8bab94cfc21a0e173f3eeb58534de2c1e34",
+    "0044-desktop-upstream-tests.patch": "9a7318eb94e602ed0aeabe0ffebb377dc9d8757db38f30cb1f374e1bc1fd0aa7",
+    "0045-desktop-account-probe-on-demand.patch": "046e071a3a9002c4582c7f0a2905daa77f1ac1ed96274a9562b1f7766b229a65"
   },
-  "desktop_tree": "7c5c4e4b86150f85db4afe69b54cb6f768eaf3be",
+  "desktop_tree": "4c0f751d0c26dc49bc3dcb6080067892aa152ddd",
   "notes": "desktop_tree is the Git tree of the upstream release without enterprise/ after every patch in patches/series; scripts/prepare-source.sh checks it."
 }

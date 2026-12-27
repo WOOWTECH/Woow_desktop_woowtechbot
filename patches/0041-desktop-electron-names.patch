@@ -802,10 +802,10 @@ index 6150c014b15c7e6fce56109ff7d8ee3585f3a8f5..ac95370ea0bb741a63e861b7d52201e0
    );
  }
 diff --git a/electron/preload.cjs b/electron/preload.cjs
-index de361abba5c65276b1037e9f4bc19c9f56062832..70fe4eabfd97199c59ee708d1bb2d8d14ca9661a 100644
+index 4446b30dd6502d7e52881a7bb330ff930e1f2dc8..91b18b33d39fd52390c8d1f3a80f9505f30de53a 100644
 --- a/electron/preload.cjs
 +++ b/electron/preload.cjs
-@@ -537,7 +537,7 @@ const bridge = {
+@@ -543,7 +543,7 @@ const bridge = {
    openAtLogin: {
      state: () => ipcRenderer.invoke("open-at-login:state"),
      set: on => isLocalPage || navigator.userActivation?.isActive === true
