@@ -43,10 +43,11 @@ await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
 // One API call from inside the page; returns { status, body }.
 const api = (path, method = "GET", body) => new Promise((resolve) => {
   const n = ++id;
+  const timer = setTimeout(() => { pending.delete(n); resolve({ status: 0, body: "timed out" }); }, 60000);
   const expression = `(async () => { const r = await fetch(${JSON.stringify(path)}, { method: ${JSON.stringify(method)},
     headers: { "content-type": "application/json" }, ${body === undefined ? "" : `body: ${JSON.stringify(JSON.stringify(body))},`} });
     let b = null; try { b = await r.json(); } catch {} return { status: r.status, body: b }; })()`;
-  pending.set(n, (d) => resolve(d.result?.result?.value ?? { status: 0, body: d.result?.exceptionDetails?.exception?.description ?? null }));
+  pending.set(n, (d) => { clearTimeout(timer); resolve(d.result?.result?.value ?? { status: 0, body: d.result?.exceptionDetails?.exception?.description ?? null }); });
   ws.send(JSON.stringify({ id: n, method: "Runtime.evaluate", params: { expression, awaitPromise: true, returnByValue: true } }));
 });
 const expect = async (label, path, method, body, status) => {

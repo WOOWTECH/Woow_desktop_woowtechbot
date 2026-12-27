@@ -89,7 +89,8 @@ elif platform == "mac":
     s = text("spctl-app.txt")
     check("app: Gatekeeper accepts it with quarantine (spctl -a -vv)", rc("spctl-app") == 0 and "accepted" in s, s)
     check("app: source=Notarized Developer ID", "source=Notarized Developer ID" in s, s)
-    check("app: stapled ticket validates", rc("stapler-app") == 0, text("stapler-app.txt"))
+    check("app from the zip: stapled ticket validates", rc("stapler-zip-app") == 0, text("stapler-zip-app.txt"))
+    check("app from the dmg: stapled ticket validates", rc("stapler-app") == 0, text("stapler-app.txt"))
     check("app: codesign --verify --deep --strict", rc("codesign-app") == 0, text("codesign-app.txt"))
     urls = text("url-types.txt")
     check("app: CFBundleURLSchemes has woowtechbot", rc("url-types") == 0 and '"woowtechbot"' in urls, urls)
@@ -97,6 +98,7 @@ elif platform == "mac":
     info["launch_mode"] = text("mac/launch-mode.txt")
     info["quarantined_first_open"] = {"drive_rc": rc("mac-quarantined-drive"), "errors": report("mac-quarantined").get("errors"),
                                       "quarantine_after_open": text("quarantine-after-open.txt")}
+    info["first_open_prompt"] = {"open_state": text("open-quarantined-state.txt"), "prompt_process": text("prompt-process.txt")}
     info["spctl_app_execute"] = text("spctl-app-execute.txt")
     info["spctl_app_on_dmg"] = text("spctl-app-on-dmg.txt")
     info["syspolicy_check"] = text("syspolicy-check.txt")

@@ -55,37 +55,55 @@ if command -v syspolicy_check > /dev/null; then run syspolicy-check syspolicy_ch
 run url-types plutil -extract CFBundleURLTypes json -o - "$app/Contents/Info.plist"
 { for k in CFBundleIdentifier CFBundleShortVersionString CFBundleVersion; do echo "$k=$(plutil -extract "$k" raw -o - "$app/Contents/Info.plist")"; done; } > "$out/info-plist.txt" 2>&1
 
+# The app as shipped in the zip (the updater's download) has its own stapled ticket; compare with the dmg's copy above.
+zipdir="$(mktemp -d)"
+ditto -x -k "$pkg/woowtechbot-$version-arm64.zip" "$zipdir" > /dev/null 2>&1
+run stapler-zip-app xcrun stapler validate "$zipdir/woowtechbot.app"
+
 # Ask for Traditional Chinese the way a Taiwanese Mac would.
 defaults write -g AppleLanguages -array zh-Hant-TW en
 defaults write io.woowtech.woowtechbot AppleLanguages -array zh-Hant-TW
-export SCREEN_SHOT_CMD="screencapture -x"
+to() { local secs=$1; shift; perl -e 'alarm shift; exec @ARGV' "$secs" "$@"; }  # macOS has no timeout(1)
+export SCREEN_SHOT_CMD="perl -e 'alarm 20; exec @ARGV' screencapture -x"
 stop() {
-  pkill -TERM -f "$app/Contents/" 2>/dev/null; sleep 5; pkill -KILL -f "$app/Contents/" 2>/dev/null; sleep 2
+  pkill -TERM -f "$app/Contents/" 2>/dev/null; pkill -TERM -f "open -n $app" 2>/dev/null; sleep 5
+  pkill -KILL -f "$app/Contents/" 2>/dev/null; pkill -KILL -f "open -n $app" 2>/dev/null; sleep 2
 }
 
-# 1. First open with the quarantine attribute still on the app, as after a download.
-open -n "$app" --args --remote-debugging-port=9333 --lang=zh-TW > "$out/open-quarantined.txt" 2>&1
-WAIT_SECS=90 node "$here/drive.mjs" "$out/mac-quarantined" 9333 mac-quarantined > "$out/mac-quarantined-drive.log" 2>&1; rc=$?
+# 1. First open with the quarantine attribute still on the app, as after a download. macOS then asks the person to
+#    confirm opening a downloaded app, and open(1) waits for that answer, so it runs in the background and the screen is
+#    captured to show which prompt it is.
+echo "first open with quarantine"
+open -n "$app" --args --remote-debugging-port=9333 --lang=zh-TW > "$out/open-quarantined.txt" 2>&1 &
+open_pid=$!
+WAIT_SECS=60 node "$here/drive.mjs" "$out/mac-quarantined" 9333 mac-quarantined > "$out/mac-quarantined-drive.log" 2>&1; rc=$?
 rec mac-quarantined-drive $rc
-if [[ $rc == 0 ]]; then node "$here/tools.mjs" "$out/mac-quarantined" 9333 > "$out/mac-quarantined/tools.log" 2>&1; echo $? > "$out/mac-quarantined/tools.rc"; fi
-screencapture -x "$out/after-quarantined-open.png" 2>/dev/null
+if kill -0 "$open_pid" 2>/dev/null; then echo "open(1) still waiting after the drive gave up" > "$out/open-quarantined-state.txt"; else wait "$open_pid"; echo "open(1) returned $?" > "$out/open-quarantined-state.txt"; fi
+to 20 screencapture -x "$out/after-quarantined-open.png" > /dev/null 2>&1
+pgrep -lf CoreServicesUIAgent > "$out/prompt-process.txt" 2>&1
+if [[ $rc == 0 ]]; then to 400 node "$here/tools.mjs" "$out/mac-quarantined" 9333 > "$out/mac-quarantined/tools.log" 2>&1; echo $? > "$out/mac-quarantined/tools.rc"; fi
 xattr -p com.apple.quarantine "$app" > "$out/quarantine-after-open.txt" 2>&1
 stop
+kill "$open_pid" 2>/dev/null
 if [[ $rc == 0 ]]; then
   cp -R "$out/mac-quarantined" "$out/mac"
   rec mac/drive 0; echo quarantined > "$out/mac/launch-mode.txt"
 else
-  # The first-open confirmation of a downloaded app waits for a click no runner can give; start once more without it.
+  # The confirmation waits for a click no runner can give; start once more without the attribute.
+  echo "second open without quarantine"
   killall CoreServicesUIAgent 2>/dev/null
   xattr -dr com.apple.quarantine "$app"
-  open -n "$app" --args --remote-debugging-port=9333 --lang=zh-TW > "$out/open.txt" 2>&1
+  open -n "$app" --args --remote-debugging-port=9333 --lang=zh-TW > "$out/open.txt" 2>&1 &
+  open_pid=$!
   mkdir -p "$out/mac"
-  node "$here/drive.mjs" "$out/mac" 9333 mac > "$out/mac/drive.log" 2>&1; rec mac/drive $?
-  node "$here/tools.mjs" "$out/mac" 9333 > "$out/mac/tools.log" 2>&1; rec mac/tools $?
+  to 400 node "$here/drive.mjs" "$out/mac" 9333 mac > "$out/mac/drive.log" 2>&1; rec mac/drive $?
+  to 400 node "$here/tools.mjs" "$out/mac" 9333 > "$out/mac/tools.log" 2>&1; rec mac/tools $?
   echo quarantine-removed > "$out/mac/launch-mode.txt"
   stop
+  kill "$open_pid" 2>/dev/null
 fi
 
 # What macOS would open woowtechbot:// with, now that the app has been opened once.
-osascript -l JavaScript -e 'ObjC.import("AppKit"); var a = $.NSWorkspace.sharedWorkspace.URLForApplicationToOpenURL($.NSURL.URLWithString("woowtechbot://open")); a.isNil() ? "none" : a.path.js' > "$out/scheme-handler.txt" 2>&1
+to 30 osascript -l JavaScript -e 'ObjC.import("AppKit"); var a = $.NSWorkspace.sharedWorkspace.URLForApplicationToOpenURL($.NSURL.URLWithString("woowtechbot://open")); a.isNil() ? "none" : a.path.js' > "$out/scheme-handler.txt" 2>&1
+echo done
 exit 0
