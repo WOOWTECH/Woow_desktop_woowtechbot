@@ -15,8 +15,9 @@ release="$(cd "$1" && pwd -P)"
 seconds="${2:-90}"
 for tool in xvfb-run strace python3 timeout; do command -v "$tool" >/dev/null || { echo "needs $tool" >&2; exit 2; }; done
 shopt -s nullglob
-images=("$release"/woowtechbot-*-x86_64.AppImage)
-[[ ${#images[@]} == 1 ]] || { echo "expected one x86_64 AppImage in $release, found ${#images[@]}" >&2; exit 1; }
+appimage_arch="${APPIMAGE_ARCH:-x86_64}"  # arm64 for the arm64 AppImage on an arm64 machine
+images=("$release"/woowtechbot-*-"$appimage_arch".AppImage)
+[[ ${#images[@]} == 1 ]] || { echo "expected one $appimage_arch AppImage in $release, found ${#images[@]}" >&2; exit 1; }
 image="${images[0]}"
 
 out="${RUNNER_TEMP:-/tmp}/launch-network"

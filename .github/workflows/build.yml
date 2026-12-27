@@ -114,8 +114,11 @@ jobs:
         run: bash scripts/build-desktop.sh "$RUNNER_TEMP/src" ${{ matrix.steps }}
       - name: Check the packages
         run: bash scripts/check-linux-packages.sh "$RUNNER_TEMP/src/release" ${{ matrix.arch }}
+      - name: The deb installs with dpkg and its post-install setup is in place
+        run: bash scripts/check-deb-install.sh "$RUNNER_TEMP/src/release" ${{ matrix.arch }}
       - name: A fresh launch contacts none of upstream's hosted services
-        if: matrix.arch == 'x64'
+        env:
+          APPIMAGE_ARCH: ${{ matrix.arch == 'x64' && 'x86_64' || 'arm64' }}
         run: |
           sudo apt-get install -y --no-install-recommends xvfb xauth strace
           bash scripts/check-launch-network.sh "$RUNNER_TEMP/src/release" 90
