@@ -67,11 +67,11 @@ woowtechbot 有四種形式，介面、繁體中文翻譯與功能來自同一�
 
 ## 會連到的上游網域
 
-這個版本保留了幾項由上游 OpenMausBot 專案營運的服務，只在你使用對應功能時才會連線：
+這個版本保留了幾項由上游 OpenMausBot 專案營運的服務。除了 `accounts.openmausbot.com` 每次啟動都會做一次健康檢查之外，其他都只在你使用對應功能時才會連線：
 
 | 網域 | 用途 | 什麼時候連線 |
 | --- | --- | --- |
-| `accounts.openmausbot.com` | 手機配對與「安全連結」的帳號服務 | 顯示手機連線狀態時做一次不帶資料的健康檢查；登入並開啟安全連結後才傳送帳號資料 |
+| `accounts.openmausbot.com` | 手機配對與「安全連結」的帳號服務 | **每次啟動**都會做一次健康檢查（`GET /healthz`，不帶帳號資料；即使從沒用過手機配對也一樣），打開手機連線狀態時也會再檢查；登入並開啟安全連結後才傳送帳號資料 |
 | `c-<代碼>.openmausbot.com`、`c-<代碼>.mausbot.si` | 手機與這台電腦之間的轉送位址 | 開啟安全連結、手機從外部連回這台電腦時 |
 | `raw.githubusercontent.com`（`milind-soni/openmausbot-teams`） | 上游的團隊範本庫與範本圖片 | 你打開「團隊範本」瀏覽或匯入時 |
 | `<頁面代碼>.mausbot.page` | 上游代管的機器人發布頁面 | 你打開別人分享的這類頁面連結時 |
@@ -81,7 +81,7 @@ woowtechbot 有四種形式，介面、繁體中文翻譯與功能來自同一�
 已知限制：
 
 - 機器人與對話資料仍放在 `~/.openmausbot`（與上游 OpenMausBot 桌面程式相同的資料夾），請不要在同一台電腦同時安裝兩者。
-- 桌面版的發行版本（例如 0.1.8）和內含的 OpenMausBot 版本（例如 0.1.219）是兩個號碼。安裝檔、自動更新、Release 與設定裡的「這個應用程式」用前者；「關於」兩個都顯示；與伺服器、手機互通及上游的新功能說明用後者。
+- 桌面版的發行版本（例如 0.1.8）和內含的 OpenMausBot 版本（例如 0.1.219）是兩個號碼。安裝檔、自動更新、Release 與設定裡的「這個應用程式」用前者；「關於」兩個都顯示；與伺服器、手機互通及上游的新功能說明用後者。視窗切到自架伺服器（HA、Podman、PaaS）時，畫面是那台伺服器提供的網頁，設定的「這個應用程式」與「關於」會顯示核心版本（例如 0.1.219），「關於」另列連到的伺服器；切回「這台電腦」就會顯示桌面版版本。
 - 讀取 Excel（.xlsx）附件要用電腦上的 Python 3 與 openpyxl（Ubuntu：`sudo apt install python3-openpyxl`）；沒有時機器人會回報「XLSX reader unavailable」。PDF、CSV 等不需要。
 - 「產生檔案」（generate_file，讓機器人直接做出 Word、PowerPoint、PDF、影片等）需要伺服器映像內建的轉檔工具，桌面版沒有附，機器人會回報「This server does not have the document/video renderer installed.」；把電腦上已有的檔案傳給你（attach_file）不受影響。
 - 自架伺服器網頁上的「在應用程式中開啟」連結目前仍是 `openmausbot://`，這個版本不接收；請改用 **設定 → 這個應用程式 → 你的電腦 → 連線到另一台電腦**，貼上伺服器顯示的連結，或輸入它的位址和配對碼。
