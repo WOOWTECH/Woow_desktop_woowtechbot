@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# GUI check of the built Ubuntu x64 packages on a GitHub runner: checksums, then the AppImage and the installed deb,
+# each started like a new user would (fresh HOME, no account) on Xvfb and walked to About over DevTools.
+# Every result goes to OUTDIR (text, rc files, report.json, screenshots); assert.py decides pass or fail afterwards.
+# Usage: linux.sh PKG_DIR OUTDIR
+set -uo pipefail
+pkg="$(cd "$1" && pwd -P)"; out="$2"; mkdir -p "$out"; out="$(cd "$out" && pwd -P)"
+here="$(cd "$(dirname "$0")" && pwd -P)"
+version=0.1.8
+appimage="$pkg/woowtechbot-$version-x86_64.AppImage"
+deb="$pkg/woowtechbot-$version-amd64.deb"
+# The hashes recorded for build run 52077691239 (SHA256SUMS-linux-x64.txt of that run).
+pinned_appimage=e5e80332b8243003986a9261923be0f72caad0a58409833303a4547188b81645
+pinned_deb=e3f380ab509cf2fb3c5c76f06d970160bfde1603b81b6cb22acd1c9cb7532a6b
+
+rec() { echo "$2" > "$out/$1.rc"; }
+
+(cd "$pkg" && sha256sum -c SHA256SUMS-linux-x64.txt) > "$out/sha256-check.txt" 2>&1; rec sha256-check $?
+{
+  echo "appimage $(sha256sum "$appimage" | cut -d' ' -f1) pinned $pinned_appimage"
+  echo "deb $(sha256sum "$deb" | cut -d' ' -f1) pinned $pinned_deb"
+} > "$out/sha256-pinned.txt"
+[[ "$(sha256sum "$appimage" | cut -d' ' -f1)" == "$pinned_appimage" && "$(sha256sum "$deb" | cut -d' ' -f1)" == "$pinned_deb" ]]; rec sha256-pinned $?
+
+Xvfb :99 -screen 0 1440x900x24 -nolisten tcp > "$out/xvfb.log" 2>&1 &
+xvfb_pid=$!
+sleep 2
+export SCREEN_SHOT_CMD="import -display :99 -window root"
+
+app_pid=""
+start() { # NAME EXE [ARGS...]: start the app in its own session with a fresh HOME
+  local name=$1 exe=$2; shift 2
+  local d="$out/$name" h; mkdir -p "$d"; h="$(mktemp -d)"; mkdir -p "$h/home/.config" "$h/home/.local/share" "$h/run" "$h/tmp"; chmod 700 "$h/run"
+  echo "$h" > "$d/home-dir"
+  printf '%s\n' "$exe" "$@" > "$d/command.txt"
+  setsid env -i PATH=/usr/local/bin:/usr/bin:/bin DISPLAY=:99 HOME="$h/home" XDG_CONFIG_HOME="$h/home/.config" \
+    XDG_DATA_HOME="$h/home/.local/share" XDG_RUNTIME_DIR="$h/run" TMPDIR="$h/tmp" LANG=C.UTF-8 LANGUAGE=zh_TW:zh \
+    APPIMAGE_EXTRACT_AND_RUN=1 \
+    "$exe" --disable-gpu --password-store=basic --remote-debugging-port=9333 --lang=zh-TW "$@" > "$d/app.log" 2>&1 &
+  app_pid=$!
+}
+stop() { # end the whole session the app started, then wait until its ports are free again
+  [[ -n "$app_pid" ]] || return 0
+  kill -TERM -- "-$app_pid" 2>/dev/null; sleep 5; kill -KILL -- "-$app_pid" 2>/dev/null; sleep 2
+  for _ in $(seq 1 15); do ss -ltn | grep -q ':9333 ' || break; sleep 1; done
+  app_pid=""
+}
+scheme_check() { # NAME: what this user's desktop would open woowtechbot:// with
+  local d="$out/$1" h; h="$(cat "$d/home-dir")"
+  local envs=(env -i PATH=/usr/local/bin:/usr/bin:/bin DISPLAY=:99 HOME="$h/home" XDG_CONFIG_HOME="$h/home/.config" XDG_DATA_HOME="$h/home/.local/share")
+  "${envs[@]}" xdg-mime query default x-scheme-handler/woowtechbot > "$d/xdg-mime.txt" 2>&1
+  "${envs[@]}" xdg-settings get default-url-scheme-handler woowtechbot > "$d/xdg-settings.txt" 2>&1
+  cat "$h/home/.config/mimeapps.list" > "$d/user-mimeapps.list" 2>/dev/null || echo "(none)" > "$d/user-mimeapps.list"
+  grep -h woowtechbot /usr/share/applications/mimeinfo.cache > "$d/system-mimeinfo.txt" 2>/dev/null || echo "(none)" > "$d/system-mimeinfo.txt"
+}
+
+# 1. AppImage (no setuid sandbox helper is possible inside an AppImage, so --no-sandbox as in the build's launch check).
+chmod +x "$appimage"
+start appimage "$appimage" --no-sandbox
+node "$here/drive.mjs" "$out/appimage" 9333 appimage > "$out/appimage/drive.log" 2>&1; rec appimage/drive $?
+scheme_check appimage
+stop
+
+# 2. deb, installed with dpkg -i and started from /opt with Electron's own sandbox; --no-sandbox only if that fails.
+sudo dpkg -i "$deb" > "$out/dpkg-install.txt" 2>&1; rc=$?
+if [[ $rc != 0 ]]; then sudo apt-get install -f -y >> "$out/dpkg-install.txt" 2>&1; rc=$?; fi
+rec dpkg-install $rc
+{ dpkg -s woowtechbot | grep -E '^(Status|Version):'; stat -c '%U:%G %a %n' /opt/woowtechbot/chrome-sandbox; grep -E '^(Exec|MimeType)=' /usr/share/applications/com.openmausbot.app.desktop; } > "$out/deb-installed.txt" 2>&1
+start deb /opt/woowtechbot/woowtechbot
+WAIT_SECS=120 node "$here/drive.mjs" "$out/deb" 9333 deb > "$out/deb/drive.log" 2>&1; rc=$?
+echo sandbox > "$out/deb/sandbox-mode.txt"
+if [[ $rc == 2 ]]; then
+  stop; mv "$out/deb" "$out/deb-sandbox-failed"
+  start deb /opt/woowtechbot/woowtechbot --no-sandbox
+  node "$here/drive.mjs" "$out/deb" 9333 deb > "$out/deb/drive.log" 2>&1; rc=$?
+  echo no-sandbox > "$out/deb/sandbox-mode.txt"
+fi
+rec deb/drive $rc
+scheme_check deb
+stop
+
+# 3. generate_file: the bundled server lists it only where the document renderer exists (Linux + /usr/bin/prlimit + one of
+#    the renderer Pythons). Record what this machine has and whether the packaged server carries that switch.
+{
+  echo "prlimit: $([[ -x /usr/bin/prlimit ]] && echo present || echo absent)"
+  for p in /opt/woowtechbot/conda/bin/python3 /opt/omb-tools/bin/python3; do echo "$p: $([[ -e $p ]] && echo present || echo absent)"; done
+  echo "packaged files mentioning OMB_FILE_GENERATION:"; timeout 120 grep -rlas OMB_FILE_GENERATION /opt/woowtechbot/resources | head -n 5
+} > "$out/generate-file-host.txt" 2>&1
+
+kill "$xvfb_pid" 2>/dev/null
+exit 0

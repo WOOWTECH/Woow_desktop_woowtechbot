@@ -1,0 +1,99 @@
+"""Decide pass or fail from what linux.sh / mac.sh left in OUTDIR, write OUTDIR/summary.json and print it.
+
+Usage: python3 -I assert.py OUTDIR linux|mac
+"""
+import json
+import pathlib
+import sys
+
+out = pathlib.Path(sys.argv[1])
+platform = sys.argv[2]
+VERSION = "woowtechbot 0.1.8"
+CORE = "核心 OpenMausBot 0.1.219"
+checks, info = [], {}
+
+
+def text(name):
+    p = out / name
+    return p.read_text(errors="replace").strip() if p.exists() else ""
+
+
+def rc(name):
+    t = text(f"{name}.rc")
+    return int(t) if t.lstrip("-").isdigit() else None
+
+
+def check(name, ok, detail=""):
+    checks.append({"check": name, "pass": bool(ok), "detail": detail[:600]})
+
+
+def report(d):
+    p = out / d / "report.json"
+    return json.loads(p.read_text()) if p.exists() else {}
+
+
+def gui(d):
+    r = report(d)
+    screens = r.get("screens") or {}
+    about = screens.get("about") or ""
+    app_page = screens.get("appPage") or ""
+    check(f"{d}: walked to About over DevTools", rc(f"{d}/drive") == 0, f"rc={rc(f'{d}/drive')} errors={r.get('errors')}")
+    check(f"{d}: About shows '{VERSION}'", VERSION in about, about)
+    check(f"{d}: About shows '{CORE}'", CORE in about, about)
+    check(f"{d}: Settings > This app shows '{VERSION}'", VERSION in app_page, app_page[:300])
+    tools = r.get("toolList") or {}
+    if tools.get("readable"):
+        check(f"{d}: tool list has no generate_file", not tools.get("mentionsGenerateFile"), json.dumps(tools))
+    info[d] = {"about": about, "app_page_head": app_page[:300], "welcome_h1": (screens.get("welcome") or {}).get("h1"),
+               "languages": (screens.get("welcome") or {}).get("languages"), "tool_list": tools,
+               "shots": [pathlib.Path(s).name for s in r.get("shots", [])], "page_url": r.get("pageUrl"),
+               "waited_secs": r.get("waitedSecs"), "about_via": r.get("aboutVia")}
+
+
+check("SHA256SUMS file verifies", rc("sha256-check") == 0, text("sha256-check.txt"))
+check("hashes equal the ones recorded for run 52077691239", rc("sha256-pinned") == 0, text("sha256-pinned.txt"))
+
+if platform == "linux":
+    gui("appimage")
+    check("deb installs with dpkg -i", rc("dpkg-install") == 0, text("dpkg-install.txt")[-400:])
+    gui("deb")
+    handler = text("deb/xdg-mime.txt")
+    check("deb: woowtechbot:// opens com.openmausbot.app.desktop (xdg-mime)", handler == "com.openmausbot.app.desktop", handler)
+    info["deb_installed"] = text("deb-installed.txt")
+    info["deb_sandbox_mode"] = text("deb/sandbox-mode.txt")
+    info["appimage_xdg_mime"] = text("appimage/xdg-mime.txt")
+    info["appimage_user_mimeapps"] = text("appimage/user-mimeapps.list")
+    info["deb_xdg_settings"] = text("deb/xdg-settings.txt")
+    info["deb_system_mimeinfo"] = text("deb/system-mimeinfo.txt")
+    info["generate_file_host"] = text("generate-file-host.txt")
+elif platform == "mac":
+    for arch in ("arm64", "x64"):
+        s = text(f"spctl-dmg-{arch}.txt")
+        check(f"{arch} dmg: Gatekeeper accepts it (spctl -t open, primary signature)", rc(f"spctl-dmg-{arch}") == 0 and "accepted" in s, s)
+        check(f"{arch} dmg: source=Notarized Developer ID", "source=Notarized Developer ID" in s, s)
+        check(f"{arch} dmg: stapled ticket validates", rc(f"stapler-dmg-{arch}") == 0, text(f"stapler-dmg-{arch}.txt"))
+    q = text("quarantine-app.txt")
+    check("app kept the quarantine attribute for the assessment", "com.apple.quarantine" in q, q)
+    s = text("spctl-app.txt")
+    check("app: Gatekeeper accepts it with quarantine (spctl -a -vv)", rc("spctl-app") == 0 and "accepted" in s, s)
+    check("app: source=Notarized Developer ID", "source=Notarized Developer ID" in s, s)
+    check("app: stapled ticket validates", rc("stapler-app") == 0, text("stapler-app.txt"))
+    check("app: codesign --verify --deep --strict", rc("codesign-app") == 0, text("codesign-app.txt"))
+    urls = text("url-types.txt")
+    check("app: CFBundleURLSchemes has woowtechbot", rc("url-types") == 0 and '"woowtechbot"' in urls, urls)
+    gui("mac")
+    info["launch_mode"] = text("mac/launch-mode.txt")
+    info["quarantined_first_open"] = {"drive_rc": rc("mac-quarantined-drive"), "errors": report("mac-quarantined").get("errors"),
+                                      "quarantine_after_open": text("quarantine-after-open.txt")}
+    info["spctl_app_execute"] = text("spctl-app-execute.txt")
+    info["spctl_app_on_dmg"] = text("spctl-app-on-dmg.txt")
+    info["syspolicy_check"] = text("syspolicy-check.txt")
+    info["scheme_handler"] = text("scheme-handler.txt")
+    info["info_plist"] = text("info-plist.txt")
+    info["runner"] = text("runner.txt")
+    info["codesign_dmg_arm64"] = text("codesign-dmg-arm64.txt")
+
+summary = {"platform": platform, "pass": all(c["pass"] for c in checks), "checks": checks, "info": info}
+(out / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=1))
+print(json.dumps(summary, ensure_ascii=False, indent=1))
+sys.exit(0 if summary["pass"] else 1)

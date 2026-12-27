@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# GUI check of the built Mac packages on an Apple silicon GitHub runner: checksums, Gatekeeper and notarization of the
+# dmgs and of the app with the download quarantine attribute kept, the URL scheme, then the arm64 app started and walked
+# to About over DevTools. Every result goes to OUTDIR; assert.py decides pass or fail afterwards.
+# Usage: mac.sh PKG_DIR OUTDIR
+set -uo pipefail
+pkg="$(cd "$1" && pwd -P)"; out="$2"; mkdir -p "$out"; out="$(cd "$out" && pwd -P)"
+here="$(cd "$(dirname "$0")" && pwd -P)"
+version=0.1.8
+# The hashes recorded for build run 52077691239 (SHA256SUMS-mac.txt of that run).
+pinned="8b9c63d601e58e1c0d9a7396e26c1043d363d33d17d5f03d13b687349a0040e7  woowtechbot-0.1.8-arm64.dmg
+9af4fcf95b8532c8ed261c63f92ef445176e85c2f5336c71eb33777fcb9be566  woowtechbot-0.1.8-x64.dmg
+d647b546bf506a93273bfd68d8247ba2c188499f37bff4fa5589210719d08a06  woowtechbot-0.1.8-arm64.zip
+5ee7f62f7cba64eae78bbf802afb1049f90813a639d88c24b5d18868002a49cf  woowtechbot-0.1.8-x64.zip"
+
+rec() { echo "$2" > "$out/$1.rc"; }
+run() { # NAME CMD...: keep the output and the exit code of one check
+  local name=$1; shift
+  "$@" > "$out/$name.txt" 2>&1; rec "$name" $?
+}
+
+{ sw_vers; uname -m; } > "$out/runner.txt" 2>&1
+(cd "$pkg" && shasum -a 256 -c SHA256SUMS-mac.txt) > "$out/sha256-check.txt" 2>&1; rec sha256-check $?
+(cd "$pkg" && echo "$pinned" | shasum -a 256 -c -) > "$out/sha256-pinned.txt" 2>&1; rec sha256-pinned $?
+
+# The attribute a browser download gets; Gatekeeper evaluates quarantined files the way it does on a first open.
+quarantine="0081;$(printf %x "$(date +%s)");Safari;$(uuidgen)"
+for arch in arm64 x64; do
+  dmg="$pkg/woowtechbot-$version-$arch.dmg"
+  xattr -w com.apple.quarantine "$quarantine" "$dmg"
+  xattr -p com.apple.quarantine "$dmg" > "$out/quarantine-dmg-$arch.txt" 2>&1
+  run "spctl-dmg-$arch" spctl -a -vv -t open --context context:primary-signature "$dmg"
+  run "stapler-dmg-$arch" xcrun stapler validate "$dmg"
+  run "codesign-dmg-$arch" codesign -dv --verbose=2 "$dmg"
+done
+
+mnt="$(mktemp -d)/dmg"; mkdir -p "$mnt"
+run hdiutil-attach hdiutil attach -nobrowse -readonly -noautoopen -mountpoint "$mnt" "$pkg/woowtechbot-$version-arm64.dmg"
+ls -la "$mnt" > "$out/dmg-contents.txt" 2>&1
+run spctl-app-on-dmg spctl -a -vv "$mnt/woowtechbot.app"
+app=/Applications/woowtechbot.app
+rm -rf "$app" 2>/dev/null || sudo rm -rf "$app"
+ditto "$mnt/woowtechbot.app" "$app" 2>/dev/null || sudo ditto "$mnt/woowtechbot.app" "$app"
+hdiutil detach "$mnt" > /dev/null 2>&1
+xattr -w com.apple.quarantine "$quarantine" "$app"
+xattr -w com.apple.quarantine "$quarantine" "$app/Contents/MacOS/woowtechbot"
+xattr -l "$app" > "$out/quarantine-app.txt" 2>&1
+
+run spctl-app spctl -a -vv "$app"
+run spctl-app-execute spctl -a -vv -t execute "$app"
+run stapler-app xcrun stapler validate "$app"
+run codesign-app codesign --verify --deep --strict --verbose=2 "$app"
+run codesign-app-info codesign -dv --verbose=2 "$app"
+if command -v syspolicy_check > /dev/null; then run syspolicy-check syspolicy_check distribution "$app"; fi
+run url-types plutil -extract CFBundleURLTypes json -o - "$app/Contents/Info.plist"
+{ for k in CFBundleIdentifier CFBundleShortVersionString CFBundleVersion; do echo "$k=$(plutil -extract "$k" raw -o - "$app/Contents/Info.plist")"; done; } > "$out/info-plist.txt" 2>&1
+
+# Ask for Traditional Chinese the way a Taiwanese Mac would.
+defaults write -g AppleLanguages -array zh-Hant-TW en
+defaults write io.woowtech.woowtechbot AppleLanguages -array zh-Hant-TW
+export SCREEN_SHOT_CMD="screencapture -x"
+stop() {
+  pkill -TERM -f "$app/Contents/" 2>/dev/null; sleep 5; pkill -KILL -f "$app/Contents/" 2>/dev/null; sleep 2
+}
+
+# 1. First open with the quarantine attribute still on the app, as after a download.
+open -n "$app" --args --remote-debugging-port=9333 --lang=zh-TW > "$out/open-quarantined.txt" 2>&1
+WAIT_SECS=90 node "$here/drive.mjs" "$out/mac-quarantined" 9333 mac-quarantined > "$out/mac-quarantined-drive.log" 2>&1; rc=$?
+rec mac-quarantined-drive $rc
+screencapture -x "$out/after-quarantined-open.png" 2>/dev/null
+xattr -p com.apple.quarantine "$app" > "$out/quarantine-after-open.txt" 2>&1
+stop
+if [[ $rc == 0 ]]; then
+  cp -R "$out/mac-quarantined" "$out/mac"
+  rec mac/drive 0; echo quarantined > "$out/mac/launch-mode.txt"
+else
+  # The first-open confirmation of a downloaded app waits for a click no runner can give; start once more without it.
+  killall CoreServicesUIAgent 2>/dev/null
+  xattr -dr com.apple.quarantine "$app"
+  open -n "$app" --args --remote-debugging-port=9333 --lang=zh-TW > "$out/open.txt" 2>&1
+  mkdir -p "$out/mac"
+  node "$here/drive.mjs" "$out/mac" 9333 mac > "$out/mac/drive.log" 2>&1; rec mac/drive $?
+  echo quarantine-removed > "$out/mac/launch-mode.txt"
+  stop
+fi
+
+# What macOS would open woowtechbot:// with, now that the app has been opened once.
+osascript -l JavaScript -e 'ObjC.import("AppKit"); var a = $.NSWorkspace.sharedWorkspace.URLForApplicationToOpenURL($.NSURL.URLWithString("woowtechbot://open")); a.isNil() ? "none" : a.path.js' > "$out/scheme-handler.txt" 2>&1
+exit 0
