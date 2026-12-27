@@ -118,17 +118,31 @@ try {
   await shot("about");
 
   // Where About's links go. The links are buttons that open their address on click, so the address is read from the
-  // rendered component's props (React keeps them on the DOM node's fiber); the server's /api/brand says which repository
-  // the page was given. Then the same addresses are drawn over the dialog (marked as a test note) for a second picture.
+  // rendered link components' props in React's current tree; the server's /api/brand says which repository the page was
+  // given. Then the same addresses are drawn over the dialog (marked as a test note) for a second picture.
   report.aboutLinks = await ev(`(() => {
+    // Read the current fiber tree from React's root (FiberRoot.current). A DOM node's own fiber pointer can be the stale
+    // alternate after a re-render (About re-renders when the brand answer arrives), so it is not used.
+    const roots = [...document.querySelectorAll("body, body *")].flatMap((el) => Object.keys(el).filter((k) => k.startsWith("__reactContainer$")).map((k) => el[k]));
+    if (!roots.length) return null;
+    const stack = roots.map((r) => r?.stateNode?.current ?? r);
     const d = ${dialog};
     if (!d) return null;
-    return [...d.querySelectorAll("button")].map((b) => {
-      const key = Object.keys(b).find((k) => k.startsWith("__reactFiber$"));
-      let f = key ? b[key] : null, href = null;
-      for (let i = 0; f && i < 6 && !href; i++, f = f.return) if (f.memoizedProps && typeof f.memoizedProps.href === "string") href = f.memoizedProps.href;
-      return { label: (b.textContent || "").trim(), href };
-    }).filter((x) => x.href);
+    const hostNode = (f) => { for (let c = f.child; c; c = c.child) if (c.stateNode instanceof Element) return c.stateNode; return null; };
+    const found = [];
+    for (let n = 0; stack.length && n < 500000; n++) {
+      const f = stack.pop();
+      if (!f) continue;
+      const p = f.memoizedProps;
+      // A link component (AboutLink: props href and label) whose button is inside the About dialog.
+      if (typeof f.type === "function" && p && typeof p.href === "string" && typeof p.label === "string") {
+        const node = hostNode(f);
+        if (node && d.contains(node)) found.push({ label: p.label, href: p.href, text: (node.textContent || "").trim() });
+      }
+      if (f.sibling) stack.push(f.sibling);
+      if (f.child) stack.push(f.child);
+    }
+    return found;
   })()`);
   report.brand = await ev(`fetch("/api/brand").then((r) => r.json()).then((b) => ({ repository: b.repository ?? null, editionVersion: b.editionVersion ?? null })).catch((e) => ({ error: String(e) }))`);
   await ev(`(() => {
