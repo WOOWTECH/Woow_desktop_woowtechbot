@@ -1,0 +1,76 @@
+diff --git a/build/linux-after-install.sh b/build/linux-after-install.sh
+index fa59072ff9c5914da6bd1698da817e24aab297af..7457b8a9150f6196fa1ac0c3758aa2de32811418 100755
+--- a/build/linux-after-install.sh
++++ b/build/linux-after-install.sh
+@@ -102,7 +102,7 @@ secure_browser_tree() {
+   find "$BROWSER_ROOT" -type d -exec chmod 0755 -- {} +
+   find "$BROWSER_ROOT" -type f -exec chmod u-s,g-s,go-w,a+r -- {} +
+   repair_executable "$BROWSER_ROOT/agent-browser"
+-  repair_executable "$BROWSER_ROOT/chrome/chrome-headless-shell-linux64/chrome-headless-shell"
++  repair_executable "$BROWSER_ROOT/chrome/$CHROME_DIR/chrome-headless-shell"
+ }
+ 
+ in_container() {
+@@ -202,6 +202,9 @@ CUA_ROOT=$APP_ROOT/resources/cua-linux-x64
+ repair_directory "$APP_ROOT"
+ repair_directory "$APP_ROOT/resources"
+ machine=$(od -An -tu2 -j18 -N2 -- "$APP_ROOT/woowtechbot")
++# The arm64 package carries Chrome for Testing's linux-arm64 build, the x64 one its linux64 build.
++CHROME_DIR=chrome-headless-shell-linux64
++if [ "$(printf '%s' "$machine" | tr -d ' ')" = 183 ]; then CHROME_DIR=chrome-headless-shell-linux-arm64; fi
+ if [ "$(printf '%s' "$machine" | tr -d ' ')" != 183 ]; then
+   repair_directory "$CUA_ROOT"
+   repair_executable "$CUA_ROOT/cua-driver"
+diff --git a/build/linux-openmausbot-browser.apparmor b/build/linux-openmausbot-browser.apparmor
+index 054f1ba24eec863d1e539513e0768ee967b6f2f6..abaf8f0befe42673c4393ed0eb388cd6198bf6c2 100644
+--- a/build/linux-openmausbot-browser.apparmor
++++ b/build/linux-openmausbot-browser.apparmor
+@@ -2,7 +2,8 @@ abi <abi/4.0>,
+ include <tunables/global>
+ 
+ # Only the packaged, root-owned executable can create its browser sandbox.
+-# Never widen this to a home directory or the portable AppImage mount path.
+-profile woowtechbot-browser /opt/woowtechbot/resources/browser-engine/chrome/chrome-headless-shell-linux64/chrome-headless-shell flags=(unconfined) {
++# Never widen this to a home directory or the portable AppImage mount path. The x64 package installs the
++# linux64 build, the arm64 package the linux-arm64 build.
++profile woowtechbot-browser /opt/woowtechbot/resources/browser-engine/chrome/chrome-headless-shell-linux{64,-arm64}/chrome-headless-shell flags=(unconfined) {
+   userns,
+ }
+diff --git a/scripts/linux-after-install.test.mjs b/scripts/linux-after-install.test.mjs
+index 5066e8cec06673a9d4aece0ac962c1b5bfdc4d09..a921c3dcd81791c4ebb4f4f69a289b197c54afb5 100644
+--- a/scripts/linux-after-install.test.mjs
++++ b/scripts/linux-after-install.test.mjs
+@@ -31,7 +31,7 @@ function fixture(arch = "x64") {
+   fs.writeFileSync(chromiumSandbox, "fixture", { mode: 0o664 });
+   fs.chmodSync(chromiumSandbox, 0o664);
+   const browserRoot = path.join(resources, "browser-engine");
+-  const chromeRoot = path.join(browserRoot, "chrome", "chrome-headless-shell-linux64");
++  const chromeRoot = path.join(browserRoot, "chrome", arch === "arm64" ? "chrome-headless-shell-linux-arm64" : "chrome-headless-shell-linux64");
+   fs.mkdirSync(chromeRoot, { recursive: true });
+   for (const directory of [browserRoot, path.dirname(chromeRoot), chromeRoot]) fs.chmodSync(directory, 0o775);
+   fs.writeFileSync(path.join(browserRoot, "agent-browser"), "fixture", { mode: 0o664 });
+@@ -79,7 +79,7 @@ afterEach(() => {
+ describe("Linux DEB sandbox policy", () => {
+   it("allows user namespaces only for the exact installed browser executable", () => {
+     const policy = fs.readFileSync(browserPolicy, "utf8").replace(/^\s*#.*$/gm, "");
+-    expect(policy).toContain("profile openmausbot-browser /opt/OpenMausBot/resources/browser-engine/chrome/chrome-headless-shell-linux64/chrome-headless-shell flags=(unconfined)");
++    expect(policy).toContain("profile openmausbot-browser /opt/OpenMausBot/resources/browser-engine/chrome/chrome-headless-shell-linux{64,-arm64}/chrome-headless-shell flags=(unconfined)");
+     expect(policy).toContain("userns,");
+     expect(policy).not.toMatch(/\*|@\{HOME\}|\/home\/|\/tmp\//);
+   });
+@@ -94,12 +94,14 @@ describe("Linux DEB sandbox policy", () => {
+ 
+ describe.skipIf(process.platform !== "linux")("Linux arm64 install hook", () => {
+   it("installs without CUA while retaining Chromium and AppArmor setup", () => {
+-    const { appRoot, chromiumSandbox, browserRoot, apparmorDir } = fixture("arm64");
++    const { appRoot, chromiumSandbox, browserRoot, chromeRoot, apparmorDir } = fixture("arm64");
+     const result = runHook(appRoot);
+     expect(result.status, result.stderr).toBe(0);
+     expect(fs.existsSync(path.join(appRoot, "resources", "cua-linux-x64"))).toBe(false);
+     expect(fs.lstatSync(chromiumSandbox).mode & 0o7777).toBe(0o4755);
+     expect(fs.lstatSync(path.join(browserRoot, "agent-browser")).mode & 0o777).toBe(0o755);
++    expect(path.basename(chromeRoot)).toBe("chrome-headless-shell-linux-arm64");
++    expect(fs.lstatSync(path.join(chromeRoot, "chrome-headless-shell")).mode & 0o777).toBe(0o755);
+     expect(fs.existsSync(path.join(apparmorDir, "openmausbot-browser"))).toBe(true);
+   });
+ });
