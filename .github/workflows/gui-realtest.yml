@@ -13,16 +13,16 @@ env:
   RELEASE_TAG: v0.1.8
   PKG_SOURCE: "draft release v0.1.8 (tag on main a0675d9e, Release run 52151207272)"
   MAC_PINNED_SHA256: |-
-    8e97f81578c417cae5693890d0b065c83d177007230e701186a12a44842162d1  woowtechbot-0.1.8-arm64.dmg
-    8672485680d92b0a98bcb1ef9b14fbc7833befea1b629cb17f001c61c76d86b1  woowtechbot-0.1.8-x64.dmg
-    ca9f68cb08ee5b784ef81a995af56e309fac92a3d853d11e22f6b6aabe984c28  woowtechbot-0.1.8-arm64.zip
-    b7a9c7defe8b7e79867f0dc594af0094bf7fc2587631b8c51e40d91764d92194  woowtechbot-0.1.8-x64.zip
+    6d599855bbcd5d295af3c436ea1f00afcb1c7073ce31cc82446c34712f751c05  woowtechbot-0.1.8-arm64.dmg
+    caf44ac7cef531f315a41d3af2d8fe99c06328e0ebbdf61ad1a07764cf78f02b  woowtechbot-0.1.8-x64.dmg
+    1302f05bb2432323caf8b5ccbbe001ed3908c90c436bb78a4b664ce84708486f  woowtechbot-0.1.8-arm64.zip
+    4a74764ade198de7aa0085eeb4c9083d1ff2bbde74d9966bcda14a6fa9c9f18b  woowtechbot-0.1.8-x64.zip
   LINUX_X64_PINNED_SHA256: |-
-    e80683b762652a8c65a3896502e40ece80cb005513918c5e187ed00e4d7f36fd  woowtechbot-0.1.8-x86_64.AppImage
-    24040d6506791ddbcde0c09aa23740064cffddca82236807437e4db37350fe54  woowtechbot-0.1.8-amd64.deb
+    01f1088f18585c98df62651a2e0c1585ddf41ad8bc36a6c005aab068649c6382  woowtechbot-0.1.8-x86_64.AppImage
+    dd3ad664c18003c3385296f5dd25d652c46f3a0f6519438018db5faf40e804eb  woowtechbot-0.1.8-amd64.deb
   LINUX_ARM64_PINNED_SHA256: |-
-    24eb0f4b34e3f20487e0df013bcfa4928af37469afbb9601dba04f0e22c5c488  woowtechbot-0.1.8-arm64.AppImage
-    1954287db3e9544e4e038e18f272b0dd6b189654f7ab5e50577c7315ee0bb5ab  woowtechbot-0.1.8-arm64.deb
+    b51d0e08b33c5de54672f4a8cca9517fc8deed707b2f91a9c32c64d2396dff6a  woowtechbot-0.1.8-arm64.AppImage
+    3d9bc0b8875d4a6a318f1d05517e8fe77fb982d481f11a85e1202fa7548994e8  woowtechbot-0.1.8-arm64.deb
 
 permissions:
   contents: write
