@@ -44,8 +44,8 @@ jobs:
           retention-days: 14
 
   mac:
-    name: macOS 14 arm64 (Gatekeeper, notarization, app walked to About)
-    runs-on: macos-14
+    name: macOS 15 arm64 (Gatekeeper, notarization, app walked to About)
+    runs-on: macos-15
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4

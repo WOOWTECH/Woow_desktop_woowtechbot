@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GUI check of the built Mac packages on an Apple silicon GitHub runner: checksums, Gatekeeper and notarization of the
+# GUI check of the built Mac packages on an Apple silicon GitHub runner (macos-15): checksums, Gatekeeper and notarization of the
 # dmgs and of the app with the download quarantine attribute kept, the URL scheme, then the arm64 app started and walked
 # to About over DevTools. Every result goes to OUTDIR; assert.py decides pass or fail afterwards.
 # Usage: mac.sh PKG_DIR OUTDIR
