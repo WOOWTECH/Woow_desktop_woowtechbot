@@ -60,7 +60,7 @@ woowtechbot 有四種形式，介面、繁體中文翻譯與功能來自同一�
 
 - 名稱、圖示、安裝畫面、啟動畫面、帳號頁標題改為 woowtechbot，介面預設提供繁體中文（包含「裝置」頁）。
 - 「新增裝置」的手機卡片寫「用 MausBot 手機 App 掃描 QR 碼」：手機端用的是上游開源專案提供的 MausBot App，這個版本沒有自己的手機 App。
-- 「關於」顯示「woowtechbot <桌面版版本>（核心 OpenMausBot <上游版本>）」，「版本發布」與「傳送意見回饋」連到本儲存庫的 Releases 與 Issues；上游的 GitHub、文件、授權連結與「以 OpenMausBot 開放原始碼專案為基礎打造（Apache License 2.0）」聲明保留。說明選單的「新功能」「傳送意見回饋」也連到本儲存庫。
+- 「關於」顯示「woowtechbot <桌面版版本>（核心 OpenMausBot <上游版本>）」；「GitHub」、「版本發布」與「傳送意見回饋」連到本儲存庫（首頁、Releases 與 Issues），另有「OpenMausBot」連到上游的儲存庫；上游的文件、授權連結與「以 OpenMausBot 開放原始碼專案為基礎打造（Apache License 2.0）」聲明保留。說明選單的「新功能」「傳送意見回饋」也連到本儲存庫。
 - 自動更新只看本儲存庫的 Releases。內建伺服器不查上游的伺服器版本通道，也不下載上游的模型清單（使用這一版內建的清單）。
 - 上游的付費雲端（MausBot Cloud 購買、方案升級、帳號導購）在這個版本隱藏、不提供。
 - 使用統計（PostHog）與每日回報一律關閉，歡迎畫面不再顯示「分享匿名使用資料」選項；也不會自動向上游的「已連結應用程式」代管服務註冊（要連結應用程式時，填入你自己的 Composio 金鑰，或明確設定 `OMB_COMPOSIO_BROKER_URL`）。
@@ -83,7 +83,7 @@ woowtechbot 有四種形式，介面、繁體中文翻譯與功能來自同一�
 
 - 機器人與對話資料仍放在 `~/.openmausbot`（與上游 OpenMausBot 桌面程式相同的資料夾），請不要在同一台電腦同時安裝兩者。
 - 桌面版的發行版本（例如 0.1.8）和內含的 OpenMausBot 版本（例如 0.1.219）是兩個號碼。安裝檔、自動更新、Release 與設定裡的「這個應用程式」用前者；「關於」兩個都顯示；與伺服器、手機互通及上游的新功能說明用後者。視窗切到自架伺服器（HA、Podman、PaaS）時，畫面是那台伺服器提供的網頁：伺服器也是 woowtechbot 0.1.8 以後的版本，設定與「關於」照樣顯示桌面版版本，「關於」另列連到的伺服器；較舊的伺服器（0.1.7 以前）不認得這個資訊，會顯示核心版本（例如 0.1.219）。
-- 讀取 Excel（.xlsx）附件要用電腦上的 Python 3 與 openpyxl（Ubuntu：`sudo apt install python3-openpyxl`）；沒有時機器人會回報「XLSX reader unavailable」。PDF、CSV 等不需要。
+- 讀取 PDF 附件要有 `/usr/bin/pdftotext`（Ubuntu：`sudo apt install poppler-utils`），讀取 Excel（.xlsx）附件要用電腦上的 Python 3 與 openpyxl（Ubuntu：`sudo apt install python3-openpyxl`），兩者都要 `/usr/bin/prlimit`（Ubuntu 內建）。Mac 沒有 `/usr/bin/prlimit`，所以 Mac 版只讀 CSV、TSV、TXT、MD、JSON 等文字附件。缺讀取器時，機器人的工具說明只列這台電腦讀得到的格式，並直接說明讀不了 PDF 或 XLSX，不會猜內容。
 - 「產生檔案」（generate_file，讓機器人直接做出 Word、PowerPoint、PDF、影片等）需要伺服器映像內建的轉檔工具，桌面版沒有附，所以機器人的工具清單裡沒有這項工具；要這個功能請用伺服器版。把電腦上已有的檔案傳給你（attach_file）不受影響。
 - 自架伺服器的配對頁在手機瀏覽器上會顯示「在 MausBot 應用程式中開啟」，連結是 `openmausbot://`，開的是上游的 MausBot 手機 App，不是這個桌面版。桌面版要連自架伺服器，請用 **設定 → 這個應用程式 → 你的電腦 → 連線到另一台電腦**，貼上伺服器顯示的連結，或輸入它的位址和配對碼。
 - 在 Ubuntu 上，視窗沿用上游的桌面識別名稱（`com.openmausbot.app`，讓電腦操作功能認得自己的視窗），選單中顯示的名稱是 woowtechbot；deb 套件因此與上游的 `openmausbot` 套件互斥。

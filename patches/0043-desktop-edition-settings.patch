@@ -215,7 +215,7 @@ index 055c8c8e15b4ca7fef6edefc4d083733d333e533..c787b41097d292c150d1421cd3fb3d12
  /** Where the same Worker and database answered before mcp.mausbot.com, and still answer for desktops released then. */
  const EARLIER_MANAGED_COMPOSIO_BROKER_URLS = ["https://openmausbot-composio.milindsoni201.workers.dev"];
 diff --git a/electron/woowtechbot-edition.mjs b/electron/woowtechbot-edition.mjs
-index be67015d685c2e1f127075fd6dffcace93076a1a..81f36e8c282db147ede93291a99f899d1053d55b 100644
+index be67015d685c2e1f127075fd6dffcace93076a1a..69aaba8c9b4bbbc20bb364e7e0546e3bcd6418cc 100644
 --- a/electron/woowtechbot-edition.mjs
 +++ b/electron/woowtechbot-edition.mjs
 @@ -1,17 +1,45 @@
@@ -236,8 +236,8 @@ index be67015d685c2e1f127075fd6dffcace93076a1a..81f36e8c282db147ede93291a99f899d
  // A build without that record (a development run, or a package built without the edition's version) has one number.
 +//
 +// The bundled server's settings (set in this process's environment, which every server it starts inherits):
-+//   OMB_PRODUCT_REPOSITORY            the About dialog and the Help menu link releases and feedback to this edition's
-+//                                     repository, not upstream's.
++//   OMB_PRODUCT_REPOSITORY            About's GitHub link opens this edition's repository (core rev3 adds an OpenMausBot
++//                                     link for upstream's), and About and the Help menu link releases and feedback there.
 +//   OMB_UPDATE_CHANNEL=off            the server never asks upstream's release channel whether a newer server exists;
 +//                                     this app updates only from its own repository's releases (electron-updater).
 +//   OMB_DISABLE_MODEL_MANIFEST_FETCH  the model list is the one built into this release; the server does not download
@@ -307,7 +307,7 @@ index be67015d685c2e1f127075fd6dffcace93076a1a..81f36e8c282db147ede93291a99f899d
 +  for (let i = 0; i < argv.length; i += 1) argv[i] = editionLink(argv[i]);
  }
 diff --git a/src/components/AboutDialog.tsx b/src/components/AboutDialog.tsx
-index f24609b9cb13b2bd64934c0e55d3167abe8d512c..f291133cbe190860fd45126bac0cbeadf32ec9b8 100644
+index 4e38bea43f8c1c52aeadaa1f7875748b8ae207b9..c541aa00c10ad8204bf860f3a18de3fbcc6b8eca 100644
 --- a/src/components/AboutDialog.tsx
 +++ b/src/components/AboutDialog.tsx
 @@ -1,4 +1,4 @@
@@ -316,7 +316,7 @@ index f24609b9cb13b2bd64934c0e55d3167abe8d512c..f291133cbe190860fd45126bac0cbead
  
  import {
    APP_NAME,
-@@ -10,7 +10,7 @@ import {
+@@ -12,7 +12,7 @@ import {
    openExternalLink,
    platformLabel,
  } from "@/lib/app-links";
@@ -325,7 +325,7 @@ index f24609b9cb13b2bd64934c0e55d3167abe8d512c..f291133cbe190860fd45126bac0cbead
  import { activeLocale, t } from "@/lib/i18n";
  import { useOtherServerName } from "@/lib/other-server";
  
-@@ -40,6 +40,17 @@ export function editionVersionLine({ edition, core, product, locale }: { edition
+@@ -73,6 +73,17 @@ export function aboutLinks({ repository, releases, feedback }: { repository: str
  export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
    const closeRef = useRef<HTMLButtonElement>(null);
    const server = useOtherServerName(open);
