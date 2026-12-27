@@ -3,7 +3,8 @@
 # adds the stable-named dmg copies when it drafts a release).
 # Usage: scripts/check-mac-apps.sh SRC true|false   (true: Developer ID signed, so also check the notarization staple)
 # Each dmg is also mounted and the app inside it checked: same signature as the built app and, when signed, its own
-# stapled ticket and syspolicy_check distribution (where the runner has it), as a person gets it after dragging it out.
+# stapled ticket, spctl (source=Notarized Developer ID) and syspolicy_check distribution (where the runner has it), as a
+# person gets it after dragging it out. The dmgs themselves are also assessed by spctl as notarized Developer ID.
 set -euo pipefail
 src="$(cd "${1:?usage: check-mac-apps.sh SRC signed}" && pwd -P)"
 signed="${2:-false}"
@@ -13,6 +14,18 @@ fail() { echo "::error::$*" >&2; exit 1; }
 mnt=""
 unmount() { [[ -n "$mnt" ]] && { hdiutil detach "$mnt" -quiet || hdiutil detach "$mnt" -force -quiet || true; }; mnt=""; }
 trap unmount EXIT
+# Gatekeeper must accept the file and name its source as a notarized Developer ID (not just "Developer ID").
+notarized_by_spctl() {
+  local target="$1" kind="$2" out rc=0
+  if [[ "$kind" == open ]]; then
+    out=$(spctl --assess --type open --context context:primary-signature -vv "$target" 2>&1) || rc=$?
+  else
+    out=$(spctl --assess --type execute -vv "$target" 2>&1) || rc=$?
+  fi
+  echo "$out"
+  [[ $rc -eq 0 ]] || fail "Gatekeeper rejects $target (exit $rc)"
+  grep -qx 'source=Notarized Developer ID' <<<"$out" || fail "Gatekeeper does not see $target as notarized Developer ID"
+}
 cdhash() { codesign -dv --verbose=4 "$1" 2>&1 | sed -n 's/^CDHash=//p' | head -1; }
 cd "$src/release"
 for pair in "arm64:mac-arm64" "x64:mac"; do
@@ -39,7 +52,8 @@ for pair in "arm64:mac-arm64" "x64:mac"; do
     codesign -dv --verbose=4 "$app" 2>&1 | grep -q '^TeamIdentifier=[A-Z0-9]\{10\}$' || fail "$app is not Developer ID signed"
     xcrun stapler validate "$app" || fail "$app has no notarization ticket"
     xcrun stapler validate "woowtechbot-$version-$arch.dmg" || fail "the $arch dmg has no notarization ticket"
-    spctl --assess --type execute "$app" || fail "Gatekeeper rejects $app"
+    notarized_by_spctl "$app" execute
+    notarized_by_spctl "woowtechbot-$version-$arch.dmg" open
   else
     echo "note: $app is ad-hoc signed and not notarized; macOS asks before the first launch"
   fi
@@ -56,6 +70,7 @@ for pair in "arm64:mac-arm64" "x64:mac"; do
   [[ -n "$(cdhash "$app")" && "$(cdhash "$inner")" == "$(cdhash "$app")" ]] || fail "the app in the $arch dmg is not the built $app"
   if [[ "$signed" == true ]]; then
     xcrun stapler validate "$inner" || fail "the app in the $arch dmg has no notarization ticket"
+    notarized_by_spctl "$inner" execute
     if command -v syspolicy_check > /dev/null; then
       rc=0; report=$(syspolicy_check distribution "$inner" 2>&1) || rc=$?
       echo "$report"
