@@ -7,11 +7,10 @@ set -uo pipefail
 pkg="$(cd "$1" && pwd -P)"; out="$2"; mkdir -p "$out"; out="$(cd "$out" && pwd -P)"
 here="$(cd "$(dirname "$0")" && pwd -P)"
 version=0.1.8
-# The hashes recorded for build run 52077691239 (SHA256SUMS-mac.txt of that run).
-pinned="8b9c63d601e58e1c0d9a7396e26c1043d363d33d17d5f03d13b687349a0040e7  woowtechbot-0.1.8-arm64.dmg
-9af4fcf95b8532c8ed261c63f92ef445176e85c2f5336c71eb33777fcb9be566  woowtechbot-0.1.8-x64.dmg
-d647b546bf506a93273bfd68d8247ba2c188499f37bff4fa5589210719d08a06  woowtechbot-0.1.8-arm64.zip
-5ee7f62f7cba64eae78bbf802afb1049f90813a639d88c24b5d18868002a49cf  woowtechbot-0.1.8-x64.zip"
+# The build run and the hashes recorded for it (SHA256SUMS-mac.txt in that run's log), set by the workflow.
+run_id="${MAC_RUN_ID:?MAC_RUN_ID}"
+pinned="${MAC_PINNED_SHA256:?MAC_PINNED_SHA256}"
+echo "$run_id" > "$out/build-run.txt"
 
 rec() { echo "$2" > "$out/$1.rc"; }
 run() { # NAME CMD...: keep the output and the exit code of one check
@@ -32,6 +31,14 @@ for arch in arm64 x64; do
   run "spctl-dmg-$arch" spctl -a -vv -t open --context context:primary-signature "$dmg"
   run "stapler-dmg-$arch" xcrun stapler validate "$dmg"
   run "codesign-dmg-$arch" codesign -dv --verbose=2 "$dmg"
+  # The app inside this dmg, as a person drags it out: its own stapled ticket and the pre-distribution check.
+  m="$(mktemp -d)/dmg"; mkdir -p "$m"
+  run "hdiutil-attach-$arch" hdiutil attach -nobrowse -readonly -noautoopen -mountpoint "$m" "$dmg"
+  run "stapler-dmgapp-$arch" xcrun stapler validate "$m/woowtechbot.app"
+  run "spctl-dmgapp-$arch" spctl -a -vv -t execute "$m/woowtechbot.app"
+  if command -v syspolicy_check > /dev/null; then run "syspolicy-dmgapp-$arch" syspolicy_check distribution "$m/woowtechbot.app"
+  else echo "syspolicy_check not on this runner" > "$out/syspolicy-dmgapp-$arch.txt"; rec "syspolicy-dmgapp-$arch" 127; fi
+  hdiutil detach "$m" > /dev/null 2>&1 || hdiutil detach -force "$m" > /dev/null 2>&1
 done
 
 mnt="$(mktemp -d)/dmg"; mkdir -p "$mnt"
@@ -51,7 +58,8 @@ run spctl-app-execute spctl -a -vv -t execute "$app"
 run stapler-app xcrun stapler validate "$app"
 run codesign-app codesign --verify --deep --strict --verbose=2 "$app"
 run codesign-app-info codesign -dv --verbose=2 "$app"
-if command -v syspolicy_check > /dev/null; then run syspolicy-check syspolicy_check distribution "$app"; fi
+if command -v syspolicy_check > /dev/null; then run syspolicy-check syspolicy_check distribution "$app"
+else echo "syspolicy_check not on this runner" > "$out/syspolicy-check.txt"; rec syspolicy-check 127; fi
 run url-types plutil -extract CFBundleURLTypes json -o - "$app/Contents/Info.plist"
 { for k in CFBundleIdentifier CFBundleShortVersionString CFBundleVersion; do echo "$k=$(plutil -extract "$k" raw -o - "$app/Contents/Info.plist")"; done; } > "$out/info-plist.txt" 2>&1
 

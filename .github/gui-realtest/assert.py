@@ -11,6 +11,7 @@ platform = sys.argv[2]
 VERSION = "woowtechbot 0.1.8"
 CORE = "核心 OpenMausBot 0.1.219"
 checks, info = [], {}
+LINUX_RUN = "52077691239"  # linux.sh still pins that run
 
 
 def text(name):
@@ -62,7 +63,7 @@ def gui(d):
 
 
 check("SHA256SUMS file verifies", rc("sha256-check") == 0, text("sha256-check.txt"))
-check("hashes equal the ones recorded for run 52077691239", rc("sha256-pinned") == 0, text("sha256-pinned.txt"))
+check(f"hashes equal the ones recorded for build run {text('build-run.txt') or LINUX_RUN}", rc("sha256-pinned") == 0, text("sha256-pinned.txt"))
 
 if platform == "linux":
     gui("appimage")
@@ -84,6 +85,13 @@ elif platform == "mac":
         check(f"{arch} dmg: Gatekeeper accepts it (spctl -t open, primary signature)", rc(f"spctl-dmg-{arch}") == 0 and "accepted" in s, s)
         check(f"{arch} dmg: source=Notarized Developer ID", "source=Notarized Developer ID" in s, s)
         check(f"{arch} dmg: stapled ticket validates", rc(f"stapler-dmg-{arch}") == 0, text(f"stapler-dmg-{arch}.txt"))
+        check(f"{arch} dmg: the app inside has its own stapled ticket", rc(f"stapler-dmgapp-{arch}") == 0, text(f"stapler-dmgapp-{arch}.txt"))
+        s = text(f"spctl-dmgapp-{arch}.txt")
+        check(f"{arch} dmg: Gatekeeper accepts the app inside (spctl -t execute)", rc(f"spctl-dmgapp-{arch}") == 0 and "accepted" in s, s)
+        check(f"{arch} dmg: the app inside is source=Notarized Developer ID", "source=Notarized Developer ID" in s, s)
+        sp = text(f"syspolicy-dmgapp-{arch}.txt")
+        check(f"{arch} dmg: syspolicy_check distribution passes for the app inside (no Fatal)",
+              rc(f"syspolicy-dmgapp-{arch}") == 0 and "Fatal" not in sp, sp)
     q = text("quarantine-app.txt")
     check("app kept the quarantine attribute for the assessment", "com.apple.quarantine" in q, q)
     s = text("spctl-app.txt")
@@ -92,6 +100,9 @@ elif platform == "mac":
     check("app from the zip: stapled ticket validates", rc("stapler-zip-app") == 0, text("stapler-zip-app.txt"))
     check("app from the dmg: stapled ticket validates", rc("stapler-app") == 0, text("stapler-app.txt"))
     check("app: codesign --verify --deep --strict", rc("codesign-app") == 0, text("codesign-app.txt"))
+    sp = text("syspolicy-check.txt")
+    check("app copied from the dmg to /Applications: syspolicy_check distribution passes (no Fatal)",
+          rc("syspolicy-check") == 0 and "Fatal" not in sp, sp)
     urls = text("url-types.txt")
     check("app: CFBundleURLSchemes has woowtechbot", rc("url-types") == 0 and '"woowtechbot"' in urls, urls)
     gui("mac")

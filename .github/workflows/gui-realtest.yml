@@ -1,10 +1,22 @@
-# GUI check of already-built packages on GitHub runners: the Ubuntu x64 AppImage and deb, and the Mac dmg/app, taken
-# from build run 52077691239 (head a332242a). Runs only for a push to this test branch; builds and publishes nothing.
+# GUI check of already-built packages on GitHub runners. Runs only for a push to this test branch; builds and publishes
+# nothing.
+# - Mac: the dmg/app from build run MAC_RUN_ID (the app inside the dmg now carries its own notarization ticket).
+# - Ubuntu x64: not run again. The Linux packages come from the same sources as build run 52077691239 (head a332242a):
+#   every change since then is in the Mac signing/notarization scripts, the Mac job of build.yml, README and CHANGELOG,
+#   so the Linux result of GUI run 52091903140 (20/20) still stands; the job is kept but switched off.
 name: GUI real test (test branch)
 
 on:
   push:
     branches: [test/gui-realtest-20261227]
+
+env:
+  MAC_RUN_ID: "52100841682"
+  MAC_PINNED_SHA256: |-
+    87b8b8b2a412a8eaccb037e85e2b97949c35e39b7e5cd44b74d790e3d60dad9e  woowtechbot-0.1.8-arm64.dmg
+    1be51642205307f6c9baf0405e15ccc8dacca77312d23d765b7d5f3831bf4263  woowtechbot-0.1.8-x64.dmg
+    9ca1df316f4d6e935a40fb58288839f2f172e88a546beb9e977677ef5ff6269a  woowtechbot-0.1.8-arm64.zip
+    6ae270df3ae2c9c47b2bbc6535eff2c3abed0cda61f0e5d1533aefb8196c44b1  woowtechbot-0.1.8-x64.zip
 
 permissions:
   contents: read
@@ -13,6 +25,7 @@ permissions:
 jobs:
   linux:
     name: Ubuntu 24.04 x64 (AppImage + deb on Xvfb)
+    if: false  # see the note at the top: the Linux result of GUI run 52091903140 stands
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -58,7 +71,7 @@ jobs:
         with:
           name: woowtechbot-mac
           path: ${{ runner.temp }}/pkg
-          run-id: 52077691239
+          run-id: ${{ env.MAC_RUN_ID }}
           github-token: ${{ github.token }}
       - name: Checksums, Gatekeeper, notarization, app walked to About
         run: bash .github/gui-realtest/mac.sh "$RUNNER_TEMP/pkg" "$RUNNER_TEMP/out"
