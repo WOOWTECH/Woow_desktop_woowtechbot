@@ -23,14 +23,15 @@ out="${RUNNER_TEMP:-/tmp}/launch-network"
 rm -rf "$out"; mkdir -p "$out/home/.config" "$out/run" "$out/tmp"
 chmod +x "$image"
 
-# A clean environment: nothing from the runner (tokens, proxies, telemetry switches) reaches the app.
+# A clean environment: nothing from the runner (tokens, proxies, telemetry switches) reaches the app, only the display
+# xvfb-run made. The inner timeout ends the app (TERM, then KILL 20 s later); the outer one is only a safety net.
 set +e
-# The inner timeout ends the app (TERM, then KILL 20 s later); the outer one is only a safety net.
-timeout -k 10 $((seconds + 90)) xvfb-run -a -s "-screen 0 1280x800x24 -nolisten tcp" \
-  env -i PATH=/usr/local/bin:/usr/bin:/bin HOME="$out/home" XDG_CONFIG_HOME="$out/home/.config" XDG_RUNTIME_DIR="$out/run" \
-    TMPDIR="$out/tmp" LANG=C.UTF-8 APPIMAGE_EXTRACT_AND_RUN=1 \
-  strace -f -qq -e trace=connect,sendto,sendmsg,sendmmsg -s 600 -o "$out/strace.txt" \
-    timeout -k 20 -s TERM "$seconds" "$image" --no-sandbox --disable-gpu --password-store=basic > "$out/app.log" 2>&1
+OUT="$out" IMAGE="$image" SECONDS_TO_RUN="$seconds" timeout -k 10 $((seconds + 90)) \
+  xvfb-run -a -s "-screen 0 1280x800x24 -nolisten tcp" bash -c '
+    exec env -i PATH=/usr/local/bin:/usr/bin:/bin DISPLAY="$DISPLAY" XAUTHORITY="$XAUTHORITY" HOME="$OUT/home" \
+      XDG_CONFIG_HOME="$OUT/home/.config" XDG_RUNTIME_DIR="$OUT/run" TMPDIR="$OUT/tmp" LANG=C.UTF-8 APPIMAGE_EXTRACT_AND_RUN=1 \
+      strace -f -qq -e trace=connect,sendto,sendmsg,sendmmsg -s 600 -o "$OUT/strace.txt" \
+      timeout -k 20 -s TERM "$SECONDS_TO_RUN" "$IMAGE" --no-sandbox --disable-gpu --password-store=basic' > "$out/app.log" 2>&1
 rc=$?
 set -e
 # The app runs until the timeout ends it (124, or 137 after the KILL); ending earlier means it did not start properly.
