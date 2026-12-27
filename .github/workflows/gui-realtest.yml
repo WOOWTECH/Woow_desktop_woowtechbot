@@ -31,6 +31,7 @@ permissions:
 jobs:
   linux:
     name: Ubuntu 24.04 ${{ matrix.arch }} (AppImage + deb on Xvfb)
+    if: ${{ !contains(github.event.head_commit.message, '[pr2-only]') }}
     strategy:
       fail-fast: false
       matrix:
@@ -75,6 +76,7 @@ jobs:
 
   mac:
     name: ${{ matrix.runner }} (Gatekeeper, notarization, ${{ matrix.arch }} app walked to About)
+    if: ${{ !contains(github.event.head_commit.message, '[pr2-only]') }}
     strategy:
       fail-fast: false
       matrix:
@@ -109,5 +111,46 @@ jobs:
         if: always()
         with:
           name: gui-realtest-mac-${{ matrix.arch }}
+          path: ${{ runner.temp }}/out
+          retention-days: 14
+
+  # PR #2 (arm64 deb post-install fix): the debs of its build run, installed and the packaged browser started with its
+  # sandbox as a normal user. Builds nothing; reads that run's artifacts.
+  pr2-deb:
+    name: PR 2 build ${{ matrix.arch }} deb (install + browser sandbox)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    env:
+      PR2_RUN_ID: "52144427371"
+      PR2_HEAD: 0d9e9461ce0c1cd46939a5a4d8d93111840aa055
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.PR2_HEAD }}
+          path: pr2
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: woowtechbot-linux-${{ matrix.arch }}
+          path: ${{ runner.temp }}/pkg
+          run-id: ${{ env.PR2_RUN_ID }}
+          github-token: ${{ github.token }}
+      - name: Install, then the packaged browser with its sandbox
+        run: bash .github/gui-realtest/deb-sandbox.sh pr2 "$RUNNER_TEMP/pkg" ${{ matrix.arch }} "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pr2-deb-${{ matrix.arch }}
           path: ${{ runner.temp }}/out
           retention-days: 14
