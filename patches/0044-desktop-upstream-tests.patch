@@ -790,10 +790,10 @@ index 0000000000000000000000000000000000000000..874ee34566be10eda49d34cadb552729
 +});
 diff --git a/src/components/AboutDialog.brand-retry.dom.test.ts b/src/components/AboutDialog.brand-retry.dom.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..1cd9c2320cd0545b39dc0cd6d8971a9f098a8ea9
+index 0000000000000000000000000000000000000000..6dcf8fa1540eb198205343968acdb1ec2a9159ec
 --- /dev/null
 +++ b/src/components/AboutDialog.brand-retry.dom.test.ts
-@@ -0,0 +1,44 @@
+@@ -0,0 +1,52 @@
 +// @vitest-environment happy-dom
 +// woowtechbot desktop: About asks the server for the brand again when the start-up answer was missed (patch 0043).
 +import { act, createElement } from "react";
@@ -801,7 +801,8 @@ index 0000000000000000000000000000000000000000..1cd9c2320cd0545b39dc0cd6d8971a9f
 +import { afterEach, expect, it, vi } from "vitest";
 +import { applyBrand, DEFAULT_BRAND } from "@/lib/brand";
 +import { setLocale } from "@/lib/i18n";
-+import { AboutDialog } from "./AboutDialog";
++import { AboutDialog, aboutLinks } from "./AboutDialog";
++import { aboutProductRepository } from "@/lib/app-links";
 +
 +(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 +
@@ -837,6 +838,13 @@ index 0000000000000000000000000000000000000000..1cd9c2320cd0545b39dc0cd6d8971a9f
 +  await act(async () => { root.render(createElement(AboutDialog, { open: true, onClose: () => {} })); });
 +  expect(fetchMock).not.toHaveBeenCalled();
 +  act(() => root.unmount());
++});
++
++it("opens this edition's repository from About's GitHub link and keeps an OpenMausBot link for upstream's", () => {
++  applyBrand({ brand: DEFAULT_BRAND, source: "default", file: "", repository: "https://github.com/WOOWTECH/Woow_desktop_woowtechbot" });
++  const links = aboutLinks({ repository: aboutProductRepository(), releases: null, feedback: null });
++  expect(links.find((link) => link.label === "GitHub")?.href).toBe("https://github.com/WOOWTECH/Woow_desktop_woowtechbot");
++  expect(links.find((link) => link.label === "OpenMausBot")?.href).toBe("https://github.com/milind-soni/OpenMausBot");
 +});
 diff --git a/src/components/AboutDialog.edition.test.ts b/src/components/AboutDialog.edition.test.ts
 new file mode 100644
