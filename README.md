@@ -68,7 +68,7 @@ woowtechbot 有四種形式，介面、繁體中文翻譯與功能來自同一�
 
 ## 會連到的上游網域
 
-這個版本保留了幾項由上游 OpenMausBot 專案營運的服務，都只在你使用對應功能時才會連線。沒有登入安全連結、也沒有配對過的手機時，啟動程式不會連到其中任何一個（每次建置都會在 CI 實際啟動一次核對）：
+這個版本保留了幾項由上游 OpenMausBot 專案營運的服務，都只在你使用對應功能時才會連線。沒有登入安全連結、也沒有配對過的手機時，啟動程式不會連到其中任何一個（每次建置時，CI 只在 Ubuntu x64 實際啟動一次 AppImage 核對：全新的設定資料夾、沒有帳號，記錄啟動後 90 秒內查詢的網域；Mac 與 Ubuntu arm64 版本沒有這項啟動核對）：
 
 | 網域 | 用途 | 什麼時候連線 |
 | --- | --- | --- |
@@ -107,7 +107,7 @@ scripts/build-desktop.sh ./src all-mac    # 在 Mac 上：兩種架構的 dmg �
 - `build.yml`：每個 Pull Request 與推送到 `main` 時，檢查補丁與隱私、在套用桌面補丁後跑上游的 Electron 單元測試，並建置 Ubuntu x64／arm64（AppImage、deb）與 Mac arm64／x64（dmg、zip），只上傳成 workflow artifact，不發布。
 - `release.yml`：推送 `v*` 標籤（須與 `desktop.lock.json` 的版本相同）時建置，並建立 **草稿** Release；由人確認後才發布。
 
-Mac 簽章使用儲存庫的 Secrets：`APPLE_CERTIFICATE`（Developer ID 憑證 .p12 的 base64）、`APPLE_CERTIFICATE_PASSWORD`、`APPLE_API_KEY`（App Store Connect API 金鑰 .p8 的內容）、`APPLE_API_KEY_ID`、`APPLE_API_ISSUER`、`APPLE_TEAM_ID`。有這些 Secrets 時以 Developer ID 簽章、啟用 hardened runtime、公證並 staple；沒有時（例如來自 fork 的 Pull Request）改為 ad-hoc 簽章、不公證，建置不會失敗。
+Mac 簽章使用儲存庫的 Secrets：`APPLE_CERTIFICATE`（Developer ID 憑證 .p12 的 base64）、`APPLE_CERTIFICATE_PASSWORD`、`APPLE_API_KEY`（App Store Connect API 金鑰 .p8 的內容）、`APPLE_API_KEY_ID`、`APPLE_API_ISSUER`、`APPLE_TEAM_ID`。有這些 Secrets 時以 Developer ID 簽章、啟用 hardened runtime、公證並 staple：先公證 app 並把票據 staple 到 app 上，再把這個 app 放進 dmg、重新簽 dmg，最後公證並 staple dmg，所以從 dmg 拖出來的 app 本身也帶票據（CI 會掛載 dmg 檢查裡面的 app）；沒有時（例如來自 fork 的 Pull Request）改為 ad-hoc 簽章、不公證，建置不會失敗。
 
 ## 授權
 
