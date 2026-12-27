@@ -43,6 +43,7 @@ RULES = ('internal-host', 'home-path', 'machine-name')
 BENIGN_HOME_NAMES = {
     'cua': 'account name inside the upstream computer-use tool text carried by product patches',
     'conda': 'account name inside the build paths recorded in the pinned toolchain lock files',
+    'u': 'account name of the synthetic macOS home (/Users/u) in upstream test fixtures that patch 0044 updates',
 }
 
 # (path pattern, rule, reason): known leftovers in product files that must stay byte-identical

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Check the two Mac apps and their installers, then add the stable-named dmg copies and the checksum list.
+# Check the two Mac apps and their installers, then write the checksum list of exactly those files (the release workflow
+# adds the stable-named dmg copies when it drafts a release).
 # Usage: scripts/check-mac-apps.sh SRC true|false   (true: Developer ID signed, so also check the notarization staple)
 set -euo pipefail
 src="$(cd "${1:?usage: check-mac-apps.sh SRC signed}" && pwd -P)"
@@ -18,9 +19,12 @@ for pair in "arm64:mac-arm64" "x64:mac"; do
   [[ "$(plutil -extract CFBundleIdentifier raw "$plist")" == io.woowtech.woowtechbot ]] || fail "$app bundle id"
   [[ "$(plutil -extract CFBundleName raw "$plist")" == woowtechbot ]] || fail "$app bundle name"
   [[ "$(plutil -extract CFBundleShortVersionString raw "$plist")" == "$version" ]] || fail "$app version"
+  plutil -extract CFBundleURLTypes.0.CFBundleURLSchemes.0 raw "$plist" | grep -qx woowtechbot || fail "$app link scheme is not woowtechbot"
+  if plutil -convert xml1 -o - "$plist" | grep -q '<string>openmausbot</string>'; then fail "$app still claims openmausbot:// links"; fi
   update="$app/Contents/Resources/app-update.yml"
   grep -qx 'owner: WOOWTECH' "$update" || fail "$update owner"
   grep -qx 'repo: Woow_desktop_woowtechbot' "$update" || fail "$update repo"
+  grep -qx 'updaterCacheDirName: woowtechbot-updater' "$update" || fail "$update updaterCacheDirName"
   for lic in OpenMausBot-LICENSE.txt OpenMausBot-NOTICE.txt woowtechbot-NOTICE.txt; do
     [[ -f "$app/Contents/Resources/licenses/$lic" ]] || fail "missing $lic in $app"
   done
@@ -35,7 +39,6 @@ for pair in "arm64:mac-arm64" "x64:mac"; do
   fi
   echo "ok: $app"
 done
-cp "woowtechbot-$version-arm64.dmg" woowtechbot.dmg
-cp "woowtechbot-$version-x64.dmg" woowtechbot-intel.dmg
-shasum -a 256 woowtechbot-"$version"-*.dmg woowtechbot-"$version"-*.zip woowtechbot.dmg woowtechbot-intel.dmg > SHA256SUMS-mac.txt
+shasum -a 256 woowtechbot-"$version"-*.dmg woowtechbot-"$version"-*.zip > SHA256SUMS-mac.txt
+shasum -a 256 -c --quiet SHA256SUMS-mac.txt || fail "SHA256SUMS-mac.txt does not check"
 cat SHA256SUMS-mac.txt

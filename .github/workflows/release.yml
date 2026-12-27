@@ -42,6 +42,18 @@ jobs:
           path: dist
           pattern: woowtechbot-*
           merge-multiple: true
+      - name: Stable-named copies for the README's /releases/latest/download/ links
+        # Byte-identical copies of the versioned packages; SHA256SUMS-*.txt lists the versioned files.
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          cd dist
+          cp "woowtechbot-$version-x86_64.AppImage" woowtechbot.AppImage
+          cp "woowtechbot-$version-arm64.AppImage" woowtechbot-arm64.AppImage
+          cp "woowtechbot-$version-amd64.deb" woowtechbot-amd64.deb
+          cp "woowtechbot-$version-arm64.deb" woowtechbot-arm64.deb
+          cp "woowtechbot-$version-arm64.dmg" woowtechbot.dmg
+          cp "woowtechbot-$version-x64.dmg" woowtechbot-intel.dmg
+          for sums in SHA256SUMS-*.txt; do sha256sum -c "$sums"; done
       - name: Release notes from CHANGELOG.md
         run: |
           version="${GITHUB_REF_NAME#v}"

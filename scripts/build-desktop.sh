@@ -25,12 +25,17 @@ core_version="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[
 want_core="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["upstream_version"])' "$root/core.lock.json")"
 [[ "$core_version" == "$want_core" ]] || { echo "source version $core_version, expected $want_core" >&2; exit 1; }
 export CI="${CI:-1}" OMB_TELEMETRY=0 DO_NOT_TRACK=1 COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+# The web UI's About dialog shows "woowtechbot <this version> (core OpenMausBot <core version>)" (patch 0043).
+export WOOWTECHBOT_DESKTOP_VERSION="$desktop_version"
 pnpm=(corepack pnpm)
 cd "$src"
 
 builder() {
   # The edition's own version for the updater and the installers; upstream's stays in package.json for the server.
+  # The packaged package.json is named woowtechbot, so the app's settings folder (~/.config/woowtechbot on Linux) and the
+  # updater's cache (woowtechbot-updater) are this edition's own, apart from the upstream app's.
   "${pnpm[@]}" exec electron-builder "$@" --publish never \
+    -c.extraMetadata.name=woowtechbot \
     -c.extraMetadata.version="$desktop_version" -c.extraMetadata.woowtechbotCoreVersion="$core_version" \
     -c.extraMetadata.homepage=https://github.com/WOOWTECH/Woow_desktop_woowtechbot ${ARGS:-}
 }

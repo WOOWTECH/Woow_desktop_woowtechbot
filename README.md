@@ -15,7 +15,7 @@ woowtechbot 是以開源專案 [OpenMausBot](https://github.com/milind-soni/Open
 | Ubuntu 24.04（x86-64） | `woowtechbot-<版本>-x86_64.AppImage` 或 `woowtechbot-<版本>-amd64.deb` | 見下方 |
 | Ubuntu 24.04（arm64） | `woowtechbot-<版本>-arm64.AppImage` 或 `woowtechbot-<版本>-arm64.deb` | 見下方 |
 
-每個 Release 都附 `SHA256SUMS-*.txt`，下載後可以用 `sha256sum -c`（Mac 用 `shasum -a 256 -c`）核對。
+每個 Release 都附 `SHA256SUMS-*.txt`（列出帶版本號的安裝檔），下載後可以用 `sha256sum -c --ignore-missing SHA256SUMS-linux-x64.txt`（Mac 用 `shasum -a 256 -c --ignore-missing SHA256SUMS-mac.txt`）核對。不帶版本號的 `woowtechbot.AppImage`、`woowtechbot.dmg` 等是同一個檔案的複本，方便固定下載連結使用。
 
 ### Mac
 
@@ -58,19 +58,32 @@ woowtechbot 有四種形式，介面、繁體中文翻譯與功能來自同一�
 
 ## 和上游 OpenMausBot 的差異
 
-- 名稱、圖示、安裝畫面、啟動畫面改為 woowtechbot，介面預設提供繁體中文。
-- 自動更新只看本儲存庫的 Releases，不會連到上游的更新來源。
+- 名稱、圖示、安裝畫面、啟動畫面、帳號頁標題改為 woowtechbot，介面預設提供繁體中文。
+- 「關於」顯示「woowtechbot <桌面版版本>（核心 OpenMausBot <上游版本>）」，「版本發布」與「傳送意見回饋」連到本儲存庫的 Releases 與 Issues；上游的 GitHub、文件、授權連結與「以 OpenMausBot 開放原始碼專案為基礎打造（Apache License 2.0）」聲明保留。說明選單的「新功能」「傳送意見回饋」也連到本儲存庫。
+- 自動更新只看本儲存庫的 Releases。內建伺服器不查上游的伺服器版本通道，也不下載上游的模型清單（使用這一版內建的清單）。
 - 上游的付費雲端（MausBot Cloud 購買、方案升級、帳號導購）在這個版本隱藏、不提供。
-- 使用統計（PostHog）與每日回報一律關閉；也不會自動向上游的「已連結應用程式」代管服務註冊（要連結應用程式時，填入你自己的 Composio 金鑰）。
-- 「關於」頁保留上游的授權與作者聲明。
+- 使用統計（PostHog）與每日回報一律關閉，歡迎畫面不再顯示「分享匿名使用資料」選項；也不會自動向上游的「已連結應用程式」代管服務註冊（要連結應用程式時，填入你自己的 Composio 金鑰，或明確設定 `OMB_COMPOSIO_BROKER_URL`）。
+- 連結使用自己的 `woowtechbot://`，不會搶走上游程式的 `openmausbot://`；程式設定資料夾（Ubuntu 的 `~/.config/woowtechbot`）與更新快取（`woowtechbot-updater`）也與上游分開。
+
+## 會連到的上游網域
+
+這個版本保留了幾項由上游 OpenMausBot 專案營運的服務，只在你使用對應功能時才會連線：
+
+| 網域 | 用途 | 什麼時候連線 |
+| --- | --- | --- |
+| `accounts.openmausbot.com` | 手機配對與「安全連結」的帳號服務 | 顯示手機連線狀態時做一次不帶資料的健康檢查；登入並開啟安全連結後才傳送帳號資料 |
+| `c-<代碼>.openmausbot.com`、`c-<代碼>.mausbot.si` | 手機與這台電腦之間的轉送位址 | 開啟安全連結、手機從外部連回這台電腦時 |
+| `raw.githubusercontent.com`（`milind-soni/openmausbot-teams`） | 上游的團隊範本庫與範本圖片 | 你打開「團隊範本」瀏覽或匯入時 |
+| `<頁面代碼>.mausbot.page` | 上游代管的機器人發布頁面 | 你打開別人分享的這類頁面連結時 |
+
+其他對外連線：`github.com`（本儲存庫的 Releases，自動更新）；Electron 從 Google 下載拼字檢查字典（`redirector.gvt1.com`）；連接器與應用程式的網站圖示透過 Google 的圖示服務載入（`www.google.com`、`*.gstatic.com`）；以及你自己設定的 AI 服務與連接器。這個版本不會連到上游的伺服器版本通道、模型清單、使用統計（PostHog）、付費雲端或代管的連接器服務。
 
 已知限制：
 
-- 桌面版與上游 OpenMausBot 桌面程式共用 `~/.openmausbot`、`~/.config/openmausbot` 資料夾與 `openmausbot://` 連結，請不要在同一台電腦同時安裝兩者。
-- 桌面版的發行版本（例如 0.1.8）和內含的 OpenMausBot 版本（例如 0.1.219）是兩個號碼。安裝檔、自動更新與 Release 用前者；程式內的「關於」與設定頁顯示後者，與伺服器、手機互通時也用後者。
-- 手機配對與「安全連結」仍使用上游的帳號與轉送服務。顯示手機連線狀態時，程式會向該服務做一次不帶資料的健康檢查；登入並開啟安全連結後才會傳送帳號資料。
-- 拼字檢查字典由 Electron 從 Google 的下載點取得；連接器的網站圖示透過 Google 的圖示服務載入。
-- 在 Ubuntu 上，視窗沿用上游的桌面識別名稱（`com.openmausbot.app`），選單中顯示的名稱是 woowtechbot；deb 套件因此與上游的 `openmausbot` 套件互斥。
+- 機器人與對話資料仍放在 `~/.openmausbot`（與上游 OpenMausBot 桌面程式相同的資料夾），請不要在同一台電腦同時安裝兩者。
+- 桌面版的發行版本（例如 0.1.8）和內含的 OpenMausBot 版本（例如 0.1.219）是兩個號碼。安裝檔、自動更新與 Release 用前者；「關於」兩個都顯示；設定頁與伺服器、手機互通時用後者。
+- 自架伺服器網頁上的「在應用程式中開啟」連結目前仍是 `openmausbot://`，這個版本不接收；請改用 **設定 → 連線** 輸入伺服器網址加入。
+- 在 Ubuntu 上，視窗沿用上游的桌面識別名稱（`com.openmausbot.app`，讓電腦操作功能認得自己的視窗），選單中顯示的名稱是 woowtechbot；deb 套件因此與上游的 `openmausbot` 套件互斥。
 
 ## 建置
 
@@ -88,7 +101,7 @@ scripts/build-desktop.sh ./src all-mac    # 在 Mac 上：兩種架構的 dmg �
 
 ### GitHub Actions
 
-- `build.yml`：每個 Pull Request 與推送到 `main` 時，建置 Ubuntu x64／arm64（AppImage、deb）與 Mac arm64／x64（dmg、zip），只上傳成 workflow artifact，不發布。
+- `build.yml`：每個 Pull Request 與推送到 `main` 時，檢查補丁與隱私、在套用桌面補丁後跑上游的 Electron 單元測試，並建置 Ubuntu x64／arm64（AppImage、deb）與 Mac arm64／x64（dmg、zip），只上傳成 workflow artifact，不發布。
 - `release.yml`：推送 `v*` 標籤（須與 `desktop.lock.json` 的版本相同）時建置，並建立 **草稿** Release；由人確認後才發布。
 
 Mac 簽章使用儲存庫的 Secrets：`APPLE_CERTIFICATE`（Developer ID 憑證 .p12 的 base64）、`APPLE_CERTIFICATE_PASSWORD`、`APPLE_API_KEY`（App Store Connect API 金鑰 .p8 的內容）、`APPLE_API_KEY_ID`、`APPLE_API_ISSUER`、`APPLE_TEAM_ID`。有這些 Secrets 時以 Developer ID 簽章、啟用 hardened runtime、公證並 staple；沒有時（例如來自 fork 的 Pull Request）改為 ad-hoc 簽章、不公證，建置不會失敗。

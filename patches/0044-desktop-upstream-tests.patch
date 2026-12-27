@@ -1,0 +1,742 @@
+diff --git a/electron/always-on-login.node-test.mjs b/electron/always-on-login.node-test.mjs
+index bf02ef7af6398112b3520e920941ff87361075f8..c3af1576df9f36d391e2d2192705b90400fa2780 100644
+--- a/electron/always-on-login.node-test.mjs
++++ b/electron/always-on-login.node-test.mjs
+@@ -11,7 +11,7 @@ import { createAlwaysOnHome } from "./always-on-home.mjs";
+ import { createOpenAtLogin, HIDDEN_ARG } from "./open-at-login.mjs";
+ 
+ const blocker = { start: () => 1, stop() {}, isStarted: () => true };
+-const CHOSEN = "OpenMausBot at login";
++const CHOSEN = "woowtechbot at login";
+ 
+ function world(t, platform) {
+   const dir = mkdtempSync(path.join(tmpdir(), "omb-always-on-login-"));
+@@ -73,7 +73,7 @@ test("Windows: off while lending leaves lending's entry; on while lending adds n
+   const w = world(t, "win32");
+   w.home.set(true);
+   w.lend(true);
+-  assert.deepEqual(w.names(), [CHOSEN, "app"]);
++  assert.deepEqual(w.names(), ["app", CHOSEN]); // woowtechbot: the sorted names put "app" first now
+   w.home.set(false);
+   assert.deepEqual(w.names(), ["app"]);
+   w.lend(false);
+diff --git a/electron/app-install-test-fixture.mjs b/electron/app-install-test-fixture.mjs
+index 802c55e900931eb54a7603b8c7c7d1387741a62c..5bb002dae6de3670a74a4495a3e1ec06cf6cfffb 100644
+--- a/electron/app-install-test-fixture.mjs
++++ b/electron/app-install-test-fixture.mjs
+@@ -77,7 +77,7 @@ export function mac({ runOk = true, trash = true, enabled = true, desktop = "/Us
+   };
+   const shell = trash ? { trashItem: async (p) => { trashed.push(p); await fs.rm(p, { recursive: true }); } } : {};
+   const options = { platform: "darwin", path: path.posix, home: "/Users/u", userData: "/Users/u/Library/Application Support/OpenMausBot", desktop, fs, run, shell, hostBundleId: "com.openmausbot.app", enabled };
+-  return { fs, calls, trashed, options, installer: createAppInstaller(options), dir: "/Users/u/Applications/MausBot Apps", desktop };
++  return { fs, calls, trashed, options, installer: createAppInstaller(options), dir: "/Users/u/Applications/woowtechbot Apps", desktop };
+ }
+ 
+ export function windows({ executable = "C:\\Users\\u\\AppData\\Local\\Programs\\OpenMausBot\\OpenMausBot.exe", desktop = "C:\\Users\\u\\Desktop", makeDesktop = false } = {}) {
+@@ -94,7 +94,7 @@ export function windows({ executable = "C:\\Users\\u\\AppData\\Local\\Programs\\
+     readShortcutLink(file) { return JSON.parse(fs.text(file)); },
+   };
+   const options = { platform: "win32", path: path.win32, home: "C:\\Users\\u", userData: "C:\\Users\\u\\AppData\\Roaming\\OpenMausBot", appData: "C:\\Users\\u\\AppData\\Roaming", desktop, fs, shell, executable, resizePng: async (png) => png };
+-  return { fs, shortcuts, options, installer: createAppInstaller(options), dir: "C:\\Users\\u\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\MausBot Apps", desktop };
++  return { fs, shortcuts, options, installer: createAppInstaller(options), dir: "C:\\Users\\u\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\woowtechbot Apps", desktop };
+ }
+ 
+ /** `xdg`: what `xdg-user-dir DESKTOP` prints (null: it is not installed); `makeDesktop`: the folder that exists. */
+diff --git a/electron/app-install.node-test.mjs b/electron/app-install.node-test.mjs
+index cde62a0d6bbb09c9832aa86aa70d779165b8381c..60ee0e9fb67b9acab817ba4304aca51630236611 100644
+--- a/electron/app-install.node-test.mjs
++++ b/electron/app-install.node-test.mjs
+@@ -97,7 +97,7 @@ test("icons: PNG checks, a one-image .ico, and a letter tile", () => {
+   assert.deepEqual(pngSize(letterTilePng({ id: L("x"), name: "日本", size: 32 })), { width: 32, height: 32 });
+ });
+ 
+-test("macOS: a bundle in ~/Applications/MausBot Apps with its plist, script and icon", async () => {
++test("macOS: a bundle in ~/Applications/woowtechbot Apps with its plist, script and icon", async () => {
+   const { fs, calls, installer, dir } = mac();
+   const result = await installer.installApp({ id: L("notes"), name: "Notes", iconPng: PNG });
+   assert.deepEqual(result, { ok: true, app: { id: L("notes"), name: "Notes", path: `${dir}/Notes.app`, desktop: false } });
+diff --git a/electron/app-version-preload.node-test.mjs b/electron/app-version-preload.node-test.mjs
+index b649f6c49b1a0a8c20c594d9e8de92df2fb98c78..353d641f0e1c11361512c58ffe835a991d7d101d 100644
+--- a/electron/app-version-preload.node-test.mjs
++++ b/electron/app-version-preload.node-test.mjs
+@@ -28,5 +28,5 @@ test("every page in the window learns this app's own version, and only this comp
+ test("main passes the app's version to the window it opens", () => {
+   const start = MAIN.indexOf("additionalArguments: [");
+   assert.ok(start >= 0);
+-  assert.ok(MAIN.slice(start, MAIN.indexOf("],\n", start)).includes("`--omb-app-version=${app.getVersion()}`"));
++  assert.ok(MAIN.slice(start, MAIN.indexOf("],\n", start)).includes("`--omb-app-version=${app.woowtechbotCoreVersion ?? app.getVersion()}`"));
+ });
+diff --git a/electron/cloud-list.node-test.mjs b/electron/cloud-list.node-test.mjs
+index 700807cc360c72098cc3fe2031190535c5a9a93f..51dea97d45813d84f85b4e4bd0ee181eef7fc3c8 100644
+--- a/electron/cloud-list.node-test.mjs
++++ b/electron/cloud-list.node-test.mjs
+@@ -144,7 +144,7 @@ test("the switcher lists another own Cloud like a team's: no Forget, the window
+   assert.deepEqual(menu.map(item => item.id), ["workspace-home", "workspace-a"]);
+   const before = environments.workspaceMenuTemplate(state, { onSwitch() {}, onConnect() {}, onForget() {} });
+   assert.equal(before.some(item => item.id === "workspace-forget"), false);
+-  assert.equal(environments.workspaceWindowTitle(state, null, HOME), "OpenMausBot — Client A");
++  assert.equal(environments.workspaceWindowTitle(state, null, HOME), "woowtechbot — Client A");
+ });
+ 
+ test("home places: the session's other Clouds become saved places, one remembered is opened next time, and one the session drops is forgotten", () => {
+diff --git a/electron/company-backup-schedule.node-test.mjs b/electron/company-backup-schedule.node-test.mjs
+index 5d4413857ab73b251b4a5180001dee459335a388..23c5edaf191de7fb9560067881929f1c538e5b61 100644
+--- a/electron/company-backup-schedule.node-test.mjs
++++ b/electron/company-backup-schedule.node-test.mjs
+@@ -9,7 +9,7 @@ import { createManagedDesktopStore } from "./managed-desktop.mjs";
+ const DAY = 24 * 60 * 60_000, HOUR = DAY / 24;
+ const ENABLE = { enabled: true, confirmation: "BACK UP THIS WORKSPACE DAILY" };
+ const REMOVED = "The saved daily backup schedule couldn't be read, so it was turned off. Turn daily backups on again.";
+-const WAITING = "The saved daily backup schedule can't be read right now. OpenMausBot tries again every minute.";
++const WAITING = "The saved daily backup schedule can't be read right now. woowtechbot tries again every minute.";
+ const RESUME_DELAY = 15 * 60_000;
+ const deferred = () => { let resolve; const promise = new Promise(yes => { resolve = yes; }); return { promise, resolve }; };
+ const turn = () => new Promise(resolve => setImmediate(resolve));
+diff --git a/electron/data-dir-lease.node-test.mjs b/electron/data-dir-lease.node-test.mjs
+index 52e2161caaeb3452bb5456a61a412268cb844f4a..e2adfbdae504e461e35d0d50fa9053a3239b12f9 100644
+--- a/electron/data-dir-lease.node-test.mjs
++++ b/electron/data-dir-lease.node-test.mjs
+@@ -124,7 +124,7 @@ test("an invalid child capability fails closed without acquisition or secret log
+     assert.equal(result.code, 0);
+     assert.equal(result.stderr, "");
+     assert.deepEqual(JSON.parse(result.stdout), {
+-      error: "The OpenMausBot desktop lease delegation is invalid; refusing to start to protect its state.",
++      error: "The woowtechbot desktop lease delegation is invalid; refusing to start to protect its state.",
+       consumed: true,
+     });
+     assert.equal(result.stdout.includes(invalidCapability), false);
+diff --git a/electron/desktop-active.node-test.mjs b/electron/desktop-active.node-test.mjs
+index 0d2d3cab4758aafb39a28dba02e899dc22cc4897..2aa5351f3afcabfe3f8aa26aefe9b4ca445f2fc2 100644
+--- a/electron/desktop-active.node-test.mjs
++++ b/electron/desktop-active.node-test.mjs
+@@ -6,6 +6,9 @@ import { createDesktopPrefs } from "./desktop-prefs.mjs";
+ import { analyticsSilenced } from "./launch-analytics.mjs";
+ import { desktopPrivacy } from "./desktop-privacy.mjs";
+ 
++// woowtechbot: upstream's sending tests are skipped, since this edition sends nothing (patch 0040).
++const WOOWTECHBOT_SENDS_NOTHING = { skip: "woowtechbot sends no usage analytics and no daily check-in (patch 0040); the woowtechbot test in this file checks that" };
++
+ /** One computer: its prefs file, its workspace's config.json, what left it, and a calendar the test turns. Each
+  * `start()` is a launch of the app. */
+ function computer({ record = null, config = {}, packaged = true, env = {}, answer = () => ({ ok: true }) } = {}) {
+@@ -22,7 +25,7 @@ function computer({ record = null, config = {}, packaged = true, env = {}, answe
+   return { start, sent, saved: () => saved, show: (on = true) => { shown = on; }, day: next => { date = next; }, configure: next => { workspace = next; } };
+ }
+ 
+-test("a window in view sends one app_active under the check-in's own id, with the version, the kind of app and the system only", async () => {
++test("a window in view sends one app_active under the check-in's own id, with the version, the kind of app and the system only", WOOWTECHBOT_SENDS_NOTHING, async () => {
+   const pc = computer();
+   const app = pc.start();
+   pc.show();
+@@ -37,7 +40,7 @@ test("a window in view sends one app_active under the check-in's own id, with th
+   assert.equal(body.timestamp, "2026-11-29T12:00:00.000Z");
+ });
+ 
+-test("one event per local day, however often it is checked and across restarts; a day that changes while the app runs sends the next day's", async () => {
++test("one event per local day, however often it is checked and across restarts; a day that changes while the app runs sends the next day's", WOOWTECHBOT_SENDS_NOTHING, async () => {
+   const pc = computer();
+   pc.show();
+   const first = pc.start();
+@@ -53,7 +56,7 @@ test("one event per local day, however often it is checked and across restarts;
+   assert.equal(pc.sent.length, 2);
+ });
+ 
+-test("a start at login out of sight sends nothing and makes no id until a window is shown", async () => {
++test("a start at login out of sight sends nothing and makes no id until a window is shown", WOOWTECHBOT_SENDS_NOTHING, async () => {
+   const pc = computer();
+   const app = pc.start();
+   await app.check();
+@@ -68,7 +71,7 @@ test("a start at login out of sight sends nothing and makes no id until a window
+   assert.equal(pc.sent.length, 1, "left running in the tray overnight is not a day of use");
+ });
+ 
+-test("with the check-in off, in a development build or in CI nothing is sent and no id or day is stored", async () => {
++test("with the check-in off, in a development build or in CI nothing is sent and no id or day is stored", WOOWTECHBOT_SENDS_NOTHING, async () => {
+   for (const options of [{ config: { privacy: { dailyCheckin: false } } }, { env: { OMB_DAILY_CHECKIN: "0" } }, { packaged: false }, { env: { CI: "true" } }, { env: { OMB_SMOKE_TEST: "1" } }]) {
+     const pc = computer(options);
+     pc.show();
+@@ -87,7 +90,7 @@ test("with the check-in off, in a development build or in CI nothing is sent and
+   assert.deepEqual(pc.saved(), { seen: [] }, "its id and its day are deleted");
+ });
+ 
+-test("Off the grid, from the workspace or OMB_OFF_THE_GRID=1, sends no check-in and deletes its id; turned off, the check-in comes back", async () => {
++test("Off the grid, from the workspace or OMB_OFF_THE_GRID=1, sends no check-in and deletes its id; turned off, the check-in comes back", WOOWTECHBOT_SENDS_NOTHING, async () => {
+   for (const options of [{ config: { privacy: { offTheGrid: true } } }, { env: { OMB_OFF_THE_GRID: "1" } }]) {
+     const pc = computer(options);
+     pc.show();
+@@ -103,7 +106,7 @@ test("Off the grid, from the workspace or OMB_OFF_THE_GRID=1, sends no check-in
+   assert.equal(pc.sent.length, 1, "the detailed choice is back as it was");
+ });
+ 
+-test("the check-in survives usage data turned off, DO_NOT_TRACK and OMB_TELEMETRY=0", async () => {
++test("the check-in survives usage data turned off, DO_NOT_TRACK and OMB_TELEMETRY=0", WOOWTECHBOT_SENDS_NOTHING, async () => {
+   for (const options of [{ record: { analytics: false } }, { config: { privacy: { usageData: false } } }, { env: { DO_NOT_TRACK: "1" } }, { env: { OMB_TELEMETRY: "0" } }]) {
+     const pc = computer(options);
+     pc.show();
+@@ -122,7 +125,7 @@ test("the check-in survives usage data turned off, DO_NOT_TRACK and OMB_TELEMETR
+   assert.deepEqual(pc.sent.map(({ body }) => body.distinct_id), [id, id]);
+ });
+ 
+-test("a send that was not taken is tried again at the next check; one on its way is not sent twice", async () => {
++test("a send that was not taken is tried again at the next check; one on its way is not sent twice", WOOWTECHBOT_SENDS_NOTHING, async () => {
+   let ok = false;
+   const pc = computer({ answer: () => { if (!ok) throw new Error("offline"); return { ok: true }; } });
+   pc.show();
+@@ -153,3 +156,16 @@ test("it is checked when a window is shown, restored or focused, and every ten m
+   win.emit("show"); win.emit("restore"); app.emit("browser-window-focus"); tick();
+   assert.deepEqual([checks, every], [4, 600_000]);
+ });
++
++test("woowtechbot: a window in view, a new day and a restart send no check-in and store no id", async () => {
++  const pc = computer();
++  let app = pc.start();
++  pc.show();
++  await app.check();
++  pc.day("2026-11-30");
++  await app.check();
++  app = pc.start();
++  await app.check();
++  assert.deepEqual(pc.sent, []);
++  assert.equal(pc.saved(), null, "no check-in id and no day are stored");
++});
+diff --git a/electron/environments.node-test.mjs b/electron/environments.node-test.mjs
+index 6a7468f107d053aa40934d51499fb77a9d5c02d1..063c1b2ffbd11a69ca54932cc363b6afce3844e0 100644
+--- a/electron/environments.node-test.mjs
++++ b/electron/environments.node-test.mjs
+@@ -195,7 +195,7 @@ test("native window identity distinguishes hosted HTML, companion data, and the
+   const state = { environments: [{ id: "old", name: "Old team", origin: "https://old.example" }], activeId: "old" };
+   assert.equal(env.workspaceWindowTitle(state), "OpenMausBot — Hosted: Old team (old.example)");
+   assert.equal(env.workspaceWindowTitle(state, { serverName: "Office", endpoint: "https://c-office.openmausbot.com" }), "OpenMausBot — Connected to: Office (c-office.openmausbot.com)");
+-  assert.equal(env.workspaceWindowTitle(env.withActive(state, "local")), "OpenMausBot");
++  assert.equal(env.workspaceWindowTitle(env.withActive(state, "local")), "woowtechbot");
+ });
+ 
+ test("a version 1 file parses as all-remote with kind stamped and activeId preserved, and serializes back as version 2", () => {
+@@ -387,8 +387,8 @@ test("once My Cloud is home the switcher lists whole places only: My Cloud first
+   assert.deepEqual(forgot, ["o"]);
+   assert.equal(env.otherPlaces(state, home), 1);
+   assert.equal(env.otherPlaces({ ...state, environments: state.environments.filter((entry) => entry.id !== "o") }, home), 0, "My Cloud alone: no switcher");
+-  assert.equal(env.workspaceWindowTitle(state, null, home), "OpenMausBot — My Cloud", "with another place besides, the window names the one it shows");
+-  assert.equal(env.workspaceWindowTitle({ ...state, environments: state.environments.filter((entry) => entry.id !== "o") }, null, home), "OpenMausBot", "the window onto home alone is simply the app");
++  assert.equal(env.workspaceWindowTitle(state, null, home), "woowtechbot — My Cloud", "with another place besides, the window names the one it shows");
++  assert.equal(env.workspaceWindowTitle({ ...state, environments: state.environments.filter((entry) => entry.id !== "o") }, null, home), "woowtechbot", "the window onto home alone is simply the app");
+   assert.equal(env.workspaceWindowTitle({ ...state, activeId: "o" }, null, home), "OpenMausBot — Hosted: Office (office.example.test)");
+ });
+ 
+@@ -408,7 +408,7 @@ test("the switcher lists My Cloud first, then each team from the session with th
+   assert.deepEqual(env.workspaceMenuTemplate(state, { onSwitch() {}, onConnect() {}, onForget() {}, homeOrigin: home, foldSublabels: true, text: pt }).map((item) => item.label), ["My Cloud", "Acme · Superadmin", "Office"]);
+   assert.deepEqual(env.workspaceMenuTemplate({ ...state, environments: state.environments.map((entry) => (entry.team ? { ...entry, team: { ...entry.team, role: "member" } } : entry)) }, { onSwitch() {}, onConnect() {}, onForget() {}, text: pt })
+     .filter((item) => item.type === "radio").map((item) => item.sublabel)[1], "Usuário");
+-  assert.equal(env.workspaceWindowTitle(state, null, home), "OpenMausBot — Acme");
++  assert.equal(env.workspaceWindowTitle(state, null, home), "woowtechbot — Acme");
+   assert.deepEqual(env.workspaceSummary(state), { local: false, name: "Acme", origin: TEAM, role: "Super admin" });
+   // Before the move (or a Team Owner, whose home is this computer): This computer, then each team with its role (no Forget), then servers as saved.
+   const before = env.workspaceMenuTemplate(state, { onSwitch() {}, onConnect() {}, onForget() {} });
+diff --git a/electron/host-screen-lease.node-test.mjs b/electron/host-screen-lease.node-test.mjs
+index c68773bfd9f2af67d9f07106d40c3b2f6924db25..c3aa14ba9f9bc6a044ca2ee48acce0fd887930c9 100644
+--- a/electron/host-screen-lease.node-test.mjs
++++ b/electron/host-screen-lease.node-test.mjs
+@@ -28,10 +28,10 @@ test("a screen check that fails says so, and never that a person is using the co
+   for (const [fetch, detail] of cases) {
+     const said = await refusal(fetch);
+     assert.match(said, detail);
+-    assert.match(said, /^OpenMausBot on this computer could not check whether its screen is free \(.*\), so this call was not performed\. This is not a person using the computer\./);
++    assert.match(said, /^woowtechbot on this computer could not check whether its screen is free \(.*\), so this call was not performed\. This is not a person using the computer\./);
+     assert.doesNotMatch(said, /held by a person|in use locally/);
+   }
+-  assert.match(screenCheckFailedText("x"), /quit and reopen OpenMausBot/);
++  assert.match(screenCheckFailedText("x"), /quit and reopen woowtechbot/);
+ });
+ 
+ test("an acquired lease renews with acquire and releases, sending the desktop's own capability", async () => {
+diff --git a/electron/keep-awake.node-test.mjs b/electron/keep-awake.node-test.mjs
+index 806356292a1ae2c3a50da03ec602949d05d592c0..6c27dfcc01addee94219d6ef92664508d88b2a82 100644
+--- a/electron/keep-awake.node-test.mjs
++++ b/electron/keep-awake.node-test.mjs
+@@ -41,7 +41,7 @@ function linuxFixture() {
+     launch(file, args, options) {
+       assert.equal(file, "/usr/bin/systemd-inhibit");
+       assert.deepEqual(args, [
+-        "--what=sleep", "--mode=block", "--who=OpenMausBot", "--why=Keep this computer awake",
++        "--what=sleep", "--mode=block", "--who=woowtechbot", "--why=Keep this computer awake",
+         "--", "/usr/bin/cat",
+       ]);
+       assert.deepEqual(options.stdio, ["pipe", "ignore", "ignore"]);
+diff --git a/electron/launch-analytics.node-test.mjs b/electron/launch-analytics.node-test.mjs
+index d200cac4e96d46534c34029e33fae55068bd27ec..239f1d0cf661d4658efcf9ffb91409f4a55915fa 100644
+--- a/electron/launch-analytics.node-test.mjs
++++ b/electron/launch-analytics.node-test.mjs
+@@ -1,7 +1,10 @@
+ import assert from "node:assert/strict";
+ import test from "node:test";
+ import { desktopPrivacy } from "./desktop-privacy.mjs";
+-import { analyticsSilenced, createLaunchAnalytics, launchAnalyticsVerdict } from "./launch-analytics.mjs";
++import { analyticsSilenced, createLaunchAnalytics, launchAnalyticsVerdict, sendDesktopEvent } from "./launch-analytics.mjs";
++
++// woowtechbot: upstream's sending tests are skipped, since this edition sends nothing (patch 0040).
++const WOOWTECHBOT_SENDS_NOTHING = { skip: "woowtechbot sends no usage analytics and no daily check-in (patch 0040); the woowtechbot test in this file checks that" };
+ 
+ const ON = { packaged: true, env: {}, onboarded: true };
+ 
+@@ -15,7 +18,7 @@ function launch({ choice = null, onboarded = true, usageData = true, lastVersion
+   return { analytics, sent, tick: (ms) => { clock += ms; }, choose: (value) => { answer = value; }, onboard: () => { passed = true; }, share: (value) => { shared = value; } };
+ }
+ 
+-test("each stage of one launch is sent once, under the install's id, marked as launch telemetry, with no person profile", () => {
++test("each stage of one launch is sent once, under the install's id, marked as launch telemetry, with no person profile", WOOWTECHBOT_SENDS_NOTHING, () => {
+   const { analytics, sent, tick } = launch();
+   analytics.stage("started", { hidden: false });
+   tick(1_500);
+@@ -37,7 +40,7 @@ test("each stage of one launch is sent once, under the install's id, marked as l
+   assert.equal(shown.properties.reason, "painted");
+ });
+ 
+-test("a failed server says why in a word from its list, and a main-window crash counts while other pages do not", () => {
++test("a failed server says why in a word from its list, and a main-window crash counts while other pages do not", WOOWTECHBOT_SENDS_NOTHING, () => {
+   const { analytics, sent } = launch({ lastVersion: "0.1.169" });
+   analytics.serverFailed("timeout");
+   analytics.stage("server_failed");
+@@ -61,7 +64,7 @@ test("nothing is sent with the switch off, in development, under the smoke tests
+   }
+ });
+ 
+-test("a launch that may not send asks for no install id, so none is made; and with none to send under, nothing is sent", () => {
++test("a launch that may not send asks for no install id, so none is made; and with none to send under, nothing is sent", WOOWTECHBOT_SENDS_NOTHING, () => {
+   for (const options of [{ choice: false }, { packaged: false }, { env: { CI: "true" } }, { lastVersion: "0.1.112" }]) {
+     let asked = 0;
+     const { analytics, sent } = launch({ ...options, install: () => { asked++; return "install-id"; } });
+@@ -75,14 +78,14 @@ test("a launch that may not send asks for no install id, so none is made; and wi
+   assert.equal(launch().analytics.installId(), "install-id");
+ });
+ 
+-test("a development build, a smoke test and CI are silenced; the packaged app on a person's computer is not", () => {
++test("a development build, a smoke test and CI are silenced; the packaged app on a person's computer is not", WOOWTECHBOT_SENDS_NOTHING, () => {
+   assert.equal(analyticsSilenced({ packaged: true, env: {} }), false);
+   assert.equal(analyticsSilenced({ packaged: false, env: {} }), true);
+   assert.equal(analyticsSilenced({ packaged: true, env: { OMB_SMOKE_TEST: "1" } }), true);
+   assert.equal(analyticsSilenced({ packaged: true, env: { CI: "true" } }), true);
+ });
+ 
+-test("with no choice kept, an onboarded install sends only on a first launch or one after a version that kept page opt-outs", () => {
++test("with no choice kept, an onboarded install sends only on a first launch or one after a version that kept page opt-outs", WOOWTECHBOT_SENDS_NOTHING, () => {
+   assert.equal(launchAnalyticsVerdict({ ...ON, choice: true, firstLaunch: false, lastVersion: "0.1.1" }), "send");
+   assert.equal(launchAnalyticsVerdict({ ...ON, choice: false, firstLaunch: true, lastVersion: null }), "drop");
+   assert.equal(launchAnalyticsVerdict({ ...ON, choice: null, firstLaunch: true, lastVersion: null }), "send");
+@@ -95,7 +98,7 @@ test("with no choice kept, an onboarded install sends only on a first launch or
+   assert.equal(launchAnalyticsVerdict({ ...ON, onboarded: false, choice: true, firstLaunch: true, lastVersion: null }), "send");
+ });
+ 
+-test("before the welcome's answer the stages wait in memory; left on they go with their own times, turned off they are dropped", () => {
++test("before the welcome's answer the stages wait in memory; left on they go with their own times, turned off they are dropped", WOOWTECHBOT_SENDS_NOTHING, () => {
+   const kept = launch({ onboarded: false });
+   kept.analytics.stage("started", { hidden: false });
+   kept.tick(2_000);
+@@ -142,3 +145,18 @@ test("Off the grid, from the workspace or OMB_OFF_THE_GRID=1, drops every launch
+   }
+   assert.equal(desktopPrivacy(() => ({ privacy: { offTheGrid: false } }), {}).usageData, true, "off again, the detailed choice is back");
+ });
++
++test("woowtechbot: every run is silenced, and no launch stage or event is ever sent", async () => {
++  assert.equal(analyticsSilenced({ packaged: true, env: {} }), true, "the packaged app on a person's computer too");
++  const { analytics, sent, tick, choose } = launch({ choice: true });
++  choose(true);
++  analytics.stage("started", { hidden: false });
++  tick(1_000);
++  analytics.stage("server_ready");
++  analytics.stage("window_shown", { reason: "painted" });
++  await new Promise(resolve => setImmediate(resolve));
++  assert.deepEqual(sent, []);
++  let called = 0;
++  assert.equal(await sendDesktopEvent(() => { called += 1; return Promise.resolve({ ok: true }); }, { event: "desktop_launch", id: "install-id", at: 0, properties: {} }), false);
++  assert.equal(called, 0, "the sender never calls fetch");
++});
+diff --git a/electron/lend-automatically.node-test.mjs b/electron/lend-automatically.node-test.mjs
+index fedc8ba431d299217acf17c0480b28af5839a4b6..7f30f9fce716d0b05daa1d3ac7dcc38efa25ee29 100644
+--- a/electron/lend-automatically.node-test.mjs
++++ b/electron/lend-automatically.node-test.mjs
+@@ -495,7 +495,7 @@ test("through the home folder, keys, passwords, sign-ins and git secrets stay pr
+ test("a Cloud's bot needing apps and screen on a Mac that lacks only macOS's permissions asks macOS for them, and says how to allow them", async t => {
+   const homes = { [HOME]: cloudHome() };
+   const asked = [];
+-  const missing = { mode: "unavailable", reason: "Error: Accessibility and Screen Recording required; grant access in System Settings and restart OpenMausBot" };
++  const missing = { mode: "unavailable", reason: "Error: Accessibility and Screen Recording required; grant access in System Settings and restart woowtechbot" };
+   const mac = await computer(t, { homes, places: [myCloud], screen: () => true, cuaConnection: async () => missing, askForScreen: connection => asked.push(connection) });
+   mac.sharing.start();
+   await until(() => homes[HOME].connects.length === 1, "lending to start");
+@@ -503,7 +503,7 @@ test("a Cloud's bot needing apps and screen on a Mac that lacks only macOS's per
+   homes[HOME].push({ action: "computer_tools" });
+   await until(() => homes[HOME].results.length === 1, "the answer");
+   assert.deepEqual(asked, [missing]);
+-  assert.match(homes[HOME].results[0].content[0].text, /allow Accessibility and Screen Recording for OpenMausBot in System Settings/);
++  assert.match(homes[HOME].results[0].content[0].text, /allow Accessibility and Screen Recording for woowtechbot in System Settings/);
+ });
+ 
+ test("the move's project folders are lent to My Cloud with editing on top; while paused the move is told to try later", async t => {
+@@ -575,7 +575,7 @@ test("the menu names each bot using this Mac with its colour dot; See activity i
+   bot.click();
+   assert.deepEqual(clicked, ["activity"]);
+   assert.equal(trays[0].title, "IT Support and Client A are using this Mac");
+-  assert.equal(trays[0].tip, "OpenMausBot: IT Support on My Cloud is using this Mac. Client A is using this Mac");
++  assert.equal(trays[0].tip, "woowtechbot: IT Support on My Cloud is using this Mac. Client A is using this Mac");
+   indicator.update({ clouds: ["My Cloud"], using: ["My Cloud"], bots: [{ name: "Helper", color: null, cloud: "My Cloud" }] });
+   assert.deepEqual([labels()[0], trays[0].menu[0].icon], ["Helper on My Cloud is using this Mac", undefined], "no dot for a colour this app doesn't know");
+   indicator.update({ clouds: ["My Cloud"], using: ["My Cloud"], bots: [{ name: "Helper", color: "red", cloud: "My Cloud" }], paused: true });
+@@ -603,7 +603,7 @@ test("the menu-bar item: which Clouds are using this Mac, Pause or Resume, the t
+   assert.equal(trays.length, 1);
+   assert.deepEqual(labels(), ["Client A is using this Mac", "-", "Pause", "Let Clouds run commands on this Mac", "See activity"]);
+   assert.equal(trays[0].title, "Client A is using this Mac");
+-  assert.equal(trays[0].tip, "OpenMausBot: Client A is using this Mac");
++  assert.equal(trays[0].tip, "woowtechbot: Client A is using this Mac");
+   trays[0].menu.find(item => item.label === "Pause").click();
+   trays[0].menu.find(item => item.label === "See activity").click();
+   indicator.update({ clouds: ["My Cloud"], using: [], paused: true });
+diff --git a/electron/lending-typing.node-test.mjs b/electron/lending-typing.node-test.mjs
+index e939708a1acb6bbd33d7882a48fbc3b7539ce0d0..51a551878d50adaf7ec0aec3e600d49bd770f872 100644
+--- a/electron/lending-typing.node-test.mjs
++++ b/electron/lending-typing.node-test.mjs
+@@ -19,7 +19,7 @@ test("a computer a Cloud can use now says its bots use it while the person types
+   tray.update({ clouds: ["My Cloud"], screen: ready, typing: true });
+   assert.deepEqual(tray.labels().slice(0, 2), ["My Cloud can use this PC", TYPING]);
+   assert.equal(tray.item(TYPING).enabled, false, "a plain line, not an action");
+-  assert.equal(tray.tip(), "OpenMausBot: My Cloud can use this PC", "the tooltip stays short");
++  assert.equal(tray.tip(), "woowtechbot: My Cloud can use this PC", "the tooltip stays short");
+ 
+   tray.update({ clouds: ["My Cloud"], screen: { ready: false, reason: "desktop-host-stopped", fix: "start" }, typing: true });
+   assert.equal(tray.labels().indexOf(TYPING), tray.labels().indexOf("Pause") - 1, "after the screen line and its fix, so those stay together");
+diff --git a/electron/lent-mcp.node-test.mjs b/electron/lent-mcp.node-test.mjs
+index ee212b75c4b396c33d94027684ba3f9bf1271170..6c07183f20484dbf08267137f278dcba1b3ca694 100644
+--- a/electron/lent-mcp.node-test.mjs
++++ b/electron/lent-mcp.node-test.mjs
+@@ -77,7 +77,7 @@ test("security: only the person's own Cloud, a command only with the terminal le
+   assert.match(lentMcpRefusal(cloud, { ...http("http://127.0.0.1:1/sse"), type: "sse" }), /older SSE transport/);
+ });
+ 
+-const OWN_PORT = /^Only an MCP server on its own port \(1024 or higher\) at this computer's address can be reached, never this computer's own OpenMausBot or Chrome ports$/;
++const OWN_PORT = /^Only an MCP server on its own port \(1024 or higher\) at this computer's address can be reached, never this computer's own woowtechbot or Chrome ports$/;
+ 
+ test("security: an address only on its own port, 1024 or higher, never one left to its default", () => {
+   const cloud = { cloud: { accountId: "a", origin: "https://x" }, terminal: false };
+diff --git a/electron/managed-desktop.node-test.mjs b/electron/managed-desktop.node-test.mjs
+index c5f614916c73e378aaa3c2b0ba4635bc78c50617..8246802b5cabd49ceb664dc18119767905b51345 100644
+--- a/electron/managed-desktop.node-test.mjs
++++ b/electron/managed-desktop.node-test.mjs
+@@ -340,7 +340,7 @@ test("a locked keychain never removes the saved company sign-in: it is read agai
+   const f = fixture(t, { store, handler: (url, options) => url.endsWith("/api/desktop/session") && options.method !== "DELETE" ? Response.json(session(saved)) : null });
+   const first = await f.client.start();
+   assert.equal(first.status, "unavailable"); assert.equal(f.policies.length, 0);
+-  assert.equal(first.message, "The saved company sign-in can't be read right now. OpenMausBot tries again every minute.");
++  assert.equal(first.message, "The saved company sign-in can't be read right now. woowtechbot tries again every minute.");
+   for (const delay of [15_000, 30_000, 60_000]) {
+     const reads = store.reads;
+     await f.tick(delay - 1); assert.equal(store.reads, reads, "not read again early");
+diff --git a/electron/native-language.node-test.mjs b/electron/native-language.node-test.mjs
+index 326fb61985d783379b72dfba8cfab36e3524e942..8f3feef70886c716e847ead811b33f88d079f993 100644
+--- a/electron/native-language.node-test.mjs
++++ b/electron/native-language.node-test.mjs
+@@ -101,5 +101,5 @@ test("a new language redraws main's menu, both trays, the window title and the b
+   assert.deepEqual(calls, [["menu", "Servidor"], ["title", "OpenMausBot — Hospedado: Office (office.example.test)"], ["badge", "Nenhuma conversa não lida"]]);
+   assert.deepEqual(said(trays[0]), ["Abrir o OpenMausBot", "Sair do OpenMausBot"]);
+   assert.deepEqual(said(trays[1]), ["My Cloud com acesso a este PC", "Pausar", "Permitir que os Clouds executem comandos neste PC", "Ver atividade"]);
+-  assert.equal(trays[1].tip, "OpenMausBot: My Cloud com acesso a este PC");
++  assert.equal(trays[1].tip, "woowtechbot: My Cloud com acesso a este PC");
+ });
+diff --git a/electron/one-home-again.node-test.mjs b/electron/one-home-again.node-test.mjs
+index 78a4493cba55c07dee51a24432f62473213548ee..fc4d4dac661c91c47a6c27e72e8ab627d45786d6 100644
+--- a/electron/one-home-again.node-test.mjs
++++ b/electron/one-home-again.node-test.mjs
+@@ -182,7 +182,7 @@ test("a start whose answer is lost is asked again with the same job, which finds
+ test("a My Cloud on a newer version than this computer's server is not asked for a backup this computer could not restore", async (t) => {
+   const w = world([], { version: "0.1.201", manifest: reply(200, { appVersion: "0.1.202", automations: [] }) });
+   t.after(() => rmSync(w.tempRoot, { recursive: true, force: true }));
+-  await assert.rejects(w.again.bring(), /newer OpenMausBot \(0\.1\.202\)/u);
++  await assert.rejects(w.again.bring(), /newer woowtechbot \(0\.1\.202\)/u);
+   assert.deepEqual([w.exports, w.downloads], [0, 0]);
+   assert.deepEqual([newer("0.2.0", "0.1.999"), newer("0.1.201", "0.1.201"), newer("0.1.200", "0.1.201"), newer("dev", "0.1.201"), newer("0.1.202", undefined)], [true, false, false, false, false]);
+ });
+diff --git a/electron/open-at-login.node-test.mjs b/electron/open-at-login.node-test.mjs
+index 37c8de2644172cfe0364c50f6ce603e6f033a4ce..6b4dc9185c51c8c4738ba2cc640e84ccc8ca9ac3 100644
+--- a/electron/open-at-login.node-test.mjs
++++ b/electron/open-at-login.node-test.mjs
+@@ -9,13 +9,13 @@ import { autostartEntry, createOpenAtLogin, installOpenAtLogin } from "./open-at
+ 
+ /** Electron's login item API on macOS and Windows: one item per name, as Windows keeps one Run entry per name. */
+ function fakeApp({ openAtLogin = false, isPackaged = true } = {}) {
+-  const items = new Map(openAtLogin ? [["OpenMausBot", { args: [] }]] : []);
++  const items = new Map(openAtLogin ? [["woowtechbot", { args: [] }]] : []);
+   return {
+     isPackaged, items, wasOpenedAtLogin: false,
+     getLoginItemSettings() {
+       return { openAtLogin: items.size > 0, wasOpenedAtLogin: this.wasOpenedAtLogin, launchItems: [...items].map(([name, item]) => ({ name, args: item.args, enabled: true })) };
+     },
+-    setLoginItemSettings({ openAtLogin: on, args = [], name = "OpenMausBot" }) { if (on) items.set(name, { args }); else items.delete(name); },
++    setLoginItemSettings({ openAtLogin: on, args = [], name = "woowtechbot" }) { if (on) items.set(name, { args }); else items.delete(name); },
+   };
+ }
+ 
+@@ -59,7 +59,7 @@ test("Windows: the person's item has a name of its own, apart from lending's, an
+   login.follow(true);
+   login.choose(true);
+   assert.equal(login.chosen(), true);
+-  assert.deepEqual(app.items.get("OpenMausBot at login"), { args: ["--omb-hidden"] }, "the hidden flag, under the person's own name");
++  assert.deepEqual(app.items.get("woowtechbot at login"), { args: ["--omb-hidden"] }, "the hidden flag, under the person's own name");
+   login.follow(false);
+   assert.equal(login.chosen(), true, "lending stopping leaves it");
+   login.choose(false);
+@@ -97,7 +97,7 @@ test("Windows: Settings shows on while Windows already starts the app, even from
+ 
+ test("Windows: turning it off removes every entry that starts the app, and lending adds none until it is on again", async t => {
+   const dir = await temp(t);
+-  const app = windowsApp([{ name: "electron.app.OpenMausBot", args: ["--omb-hidden"] }, { name: "OpenMausBot at login" }]);
++  const app = windowsApp([{ name: "electron.app.OpenMausBot", args: ["--omb-hidden"] }, { name: "woowtechbot at login" }]);
+   const login = createOpenAtLogin({ app, file: path.join(dir, "win.json"), platform: "win32", home: dir, argv: ["OpenMausBot.exe"] });
+   login.choose(false);
+   assert.deepEqual([...app.items.keys()], []);
+@@ -105,7 +105,7 @@ test("Windows: turning it off removes every entry that starts the app, and lendi
+   assert.equal(login.chosen(), false, "lending keeps to the person's choice");
+   login.choose(true);
+   login.follow(true);
+-  assert.deepEqual([...app.items].sort(), [["OpenMausBot at login", { args: ["--omb-hidden"], enabled: true }], ["electron.app.OpenMausBot", { args: ["--omb-hidden"], enabled: true }]]);
++  assert.deepEqual([...app.items].sort(), [["electron.app.OpenMausBot", { args: ["--omb-hidden"], enabled: true }], ["woowtechbot at login", { args: ["--omb-hidden"], enabled: true }]]);
+ });
+ 
+ test("Linux: the person's autostart entry starts in the tray, has no lending mark, and lending never removes it", async t => {
+diff --git a/electron/screen-status.node-test.mjs b/electron/screen-status.node-test.mjs
+index a18ff24e80407bf625b8cb1e285a4f3d027ec69f..df067ed5c79ce041125e30fe83c7da79add607b6 100644
+--- a/electron/screen-status.node-test.mjs
++++ b/electron/screen-status.node-test.mjs
+@@ -37,7 +37,7 @@ test("why a PC's apps and screen aren't lent, and the one fix", () => {
+     "embedded host failed: Spawn: binaryPath C:\\OpenMausBot\\resources\\cua-driver-background.exe; reason Access is denied. (os error 5)",
+     "embedded host failed: Spawn: reason Operation did not complete successfully because the file contains a virus or potentially unwanted software. (os error 225)",
+     "cua-driver binary not found",
+-    "embedded host failed: Packaged background CUA driver is missing; reinstall OpenMausBot",
++    "embedded host failed: Packaged background CUA driver is missing; reinstall woowtechbot",
+   ]) {
+     const blocked = screenStatus({ platform: "win32", connection: { mode: "unavailable", reason } });
+     assert.deepEqual({ reason: blocked.reason, fix: blocked.fix }, { reason: "blocked", fix: "start" }, reason);
+@@ -48,7 +48,7 @@ test("why a PC's apps and screen aren't lent, and the one fix", () => {
+ });
+ 
+ test("a Mac lacking only macOS's permissions still lends them, so a bot's first need asks macOS; Linux control is off until turned on", () => {
+-  const mac = screenStatus({ platform: "darwin", connection: { mode: "unavailable", reason: "embedded host failed: Accessibility and Screen Recording required; grant access in System Settings and restart OpenMausBot" } });
++  const mac = screenStatus({ platform: "darwin", connection: { mode: "unavailable", reason: "embedded host failed: Accessibility and Screen Recording required; grant access in System Settings and restart woowtechbot" } });
+   assert.deepEqual(mac, { ready: false, lent: true, reason: "permissions", fix: "allow" });
+   assert.equal(screenFixLabel(mac), "Allow screen control…");
+   const linux = screenStatus({ platform: "linux", connection: { schemaVersion: 1, platform: "linux", mode: "unavailable", enabled: false, status: "disabled", reasonCode: "opt-in-required" } });
+@@ -76,7 +76,7 @@ test("the icon's menu says plainly what the Clouds can't use, why, and offers th
+   indicator.update({ clouds: ["My Cloud"], screen: notRunning });
+   const [line, why, fix] = trays[0].menu;
+   assert.deepEqual([line.label, line.enabled, why.label, why.enabled, fix.label], ["My Cloud can use this PC, but not its apps and screen", false, "Screen control isn't running on this PC", false, "Start screen control"]);
+-  assert.equal(trays[0].tip, "OpenMausBot: My Cloud can use this PC, but not its apps and screen. Screen control isn't running on this PC");
++  assert.equal(trays[0].tip, "woowtechbot: My Cloud can use this PC, but not its apps and screen. Screen control isn't running on this PC");
+   fix.click();
+   assert.equal(started, 1, "one click starts screen control");
+   indicator.update({ clouds: ["My Cloud"], screen: { ready: true, lent: true, reason: null, fix: null } });
+@@ -134,7 +134,7 @@ test("the menu never says a Cloud can use this computer before that Cloud accept
+   indicator.update({ clouds: ["My Cloud", "Debian Server"], waiting: ["Debian Server"], screen: ready });
+   assert.deepEqual(trays[0].menu.filter(item => item.label).map(item => item.label),
+     ["My Cloud can use this Mac", "Waiting for Debian Server to accept this Mac", "Pause", "Let Clouds run commands on this Mac", "See activity"]);
+-  assert.equal(trays[0].tip, "OpenMausBot: My Cloud can use this Mac. Waiting for Debian Server to accept this Mac");
++  assert.equal(trays[0].tip, "woowtechbot: My Cloud can use this Mac. Waiting for Debian Server to accept this Mac");
+   indicator.update({ clouds: ["My Cloud", "Debian Server"], waiting: [], screen: ready });
+   assert.equal(trays[0].menu[0].label, "My Cloud and Debian Server can use this Mac", "accepted: the waiting line goes away");
+ });
+diff --git a/electron/startup-tray.node-test.mjs b/electron/startup-tray.node-test.mjs
+index 500ada60b8b4a65b3f786085c0107ca507c87ce1..30748e1ccad01fff240682d928e0b1f6f44599d5 100644
+--- a/electron/startup-tray.node-test.mjs
++++ b/electron/startup-tray.node-test.mjs
+@@ -154,7 +154,7 @@ test("the tray's menu and the startup screen speak the app's language, and the t
+   text.set("pt-br");
+   tray.relabel();
+   assert.deepEqual(trayInstance.menu.map(item => item.label), ["Abrir o OpenMausBot", undefined, "Sair do OpenMausBot"]);
+-  assert.equal(trayInstance.tooltip, "OpenMausBot");
++  assert.equal(trayInstance.tooltip, "woowtechbot");
+   const html = startupScreenHtml(iconPath, { t: text.t, lang: text.intlTag() });
+   assert.match(html, /<html lang="pt-BR">/);
+   assert.match(html, /<button aria-label="Fechar"/);
+@@ -264,7 +264,7 @@ test("on Linux the lending indicator borrows the one tray icon and hands Open an
+ 
+   lending.update({ clouds: ["My Cloud"], using: [], paused: false });
+   assert.equal(made.length, 1, "no second tray icon");
+-  assert.match(made[0].tooltip, /^OpenMausBot: My Cloud/);
++  assert.match(made[0].tooltip, /^woowtechbot: My Cloud/);
+   assert.ok(labels().includes("Pause"));
+   tray.relabel();
+   assert.ok(labels().includes("Pause"), "a language change does not put Open and Quit over the lending menu");
+@@ -273,7 +273,7 @@ test("on Linux the lending indicator borrows the one tray icon and hands Open an
+ 
+   lending.update({ clouds: [], using: [], paused: false });
+   assert.equal(made[0].isDestroyed(), false);
+-  assert.equal(made[0].tooltip, "OpenMausBot");
++  assert.equal(made[0].tooltip, "woowtechbot");
+   assert.deepEqual(labels(), openQuit);
+ 
+   lending.update({ clouds: ["My Cloud"], using: [], paused: false });
+diff --git a/electron/talk-main.node-test.mjs b/electron/talk-main.node-test.mjs
+index 020ea6d02d060d9f2d78cdfa2280f8feccf42570..9a71813fb308befa3738a292d9d4fd181f95cac6 100644
+--- a/electron/talk-main.node-test.mjs
++++ b/electron/talk-main.node-test.mjs
+@@ -18,7 +18,11 @@ const preload = readFileSync(join(here, "preload.cjs"), "utf8");
+ const settle = async () => { for (let i = 0; i < 10; i += 1) await new Promise(resolve => setImmediate(resolve)); };
+ const json = body => Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } }));
+ const names = windows => windows.map(win => win?.name ?? null);
+-const englishLabels = { labels: TALK_LABELS, dismiss: "Dismiss", release: "Let go to send" };
++// woowtechbot: patch 0041 names the app in TALK_LABELS, but the panel paints the English catalog's words, which keep
++// upstream's name in this unbuilt source (branding/rebrand.sh renames the catalogs when the app is built). The reply
++// label is not from the catalog.
++const CATALOG_LABELS = Object.freeze(Object.fromEntries(Object.entries(TALK_LABELS).map(([key, text]) => [key, key === "reply" ? text : text.replaceAll("woowtechbot", "MausBot")])));
++const englishLabels = { labels: CATALOG_LABELS, dismiss: "Dismiss", release: "Let go to send" };
+ 
+ function harness({ userData, packaged = true, appleSpeech = true, windowsSpeech = false, remote = false, register, serve = () => undefined, language } = {}) {
+   const h = { notices: [], handlers: new Map(), guards: new Map(), started: [], stopped: [], finished: [], requests: [], links: [], reveals: 0, log: [],
+diff --git a/electron/talk-panel.node-test.mjs b/electron/talk-panel.node-test.mjs
+index 06bd74c65977f7454490b93cc48fbda32af2af91..dfefac4bae9080318a68e7a4b5dba9ed20d30084 100644
+--- a/electron/talk-panel.node-test.mjs
++++ b/electron/talk-panel.node-test.mjs
+@@ -9,7 +9,11 @@ import { TALK_LABELS, TALK_PANEL, createTalkPanel, isTalkPanel, replyPreview, ta
+ const flush = () => new Promise(resolve => setImmediate(resolve));
+ const pick = (object, keys) => Object.fromEntries(keys.map(key => [key, object[key]]));
+ const painted = win => JSON.parse(win.webContents.scripts.at(-1).slice(7, -1));
+-const englishLabels = { labels: TALK_LABELS, dismiss: "Dismiss", release: "Let go to send" };
++// woowtechbot: patch 0041 names the app in TALK_LABELS, but the panel paints the English catalog's words, which keep
++// upstream's name in this unbuilt source (branding/rebrand.sh renames the catalogs when the app is built). The reply
++// label is not from the catalog.
++const CATALOG_LABELS = Object.freeze(Object.fromEntries(Object.entries(TALK_LABELS).map(([key, text]) => [key, key === "reply" ? text : text.replaceAll("woowtechbot", "MausBot")])));
++const englishLabels = { labels: CATALOG_LABELS, dismiss: "Dismiss", release: "Let go to send" };
+ 
+ const APP_ICON = fileURLToPath(new URL("./resources/app-icon.png", import.meta.url));
+ 
+@@ -66,7 +70,7 @@ test("talkPanelBounds sits the box bottom-centre of the work area, clamped", ()
+ test("the constants are frozen and carry the spec's values", () => {
+   assert.deepEqual(TALK_PANEL, { width: 400, margin: 24, minHeight: 56, maxHeight: 240, fadeMs: 180 });
+   assert.ok(Object.isFrozen(TALK_PANEL) && Object.isFrozen(TALK_LABELS));
+-  assert.equal(TALK_LABELS["needs-you"], "MausBot needs you · Open chat");
++  assert.equal(TALK_LABELS["needs-you"], "woowtechbot needs you · Open chat");
+   assert.equal(TALK_LABELS["still-working"], "Still working · Open chat");
+   assert.equal(TALK_LABELS.error, "");
+ });
+@@ -313,7 +317,7 @@ test("an open box follows the current language without translating a reply or ca
+   await flush();
+   assert.equal(painted(made[0]).text, text.t("native.talk.dictationOff"));
+   assert.equal(painted(made[0]).labels.listening, "Ouvindo…");
+-  assert.equal(painted(made[0]).labels.reply, "MausBot");
++  assert.equal(painted(made[0]).labels.reply, "woowtechbot");
+   assert.equal(painted(made[0]).dismiss, "Fechar");
+   assert.equal(painted(made[0]).release, text.t("native.talk.releaseToSend"));
+   panel.render({ state: "reply", text: "Turn on Dictation in System Settings → Keyboard, then try again." });
+@@ -322,7 +326,7 @@ test("an open box follows the current language without translating a reply or ca
+   text.set("en");
+   panel.relabel();
+   await flush();
+-  assert.deepEqual(painted(made[0]).labels, TALK_LABELS);
++  assert.deepEqual(painted(made[0]).labels, CATALOG_LABELS);
+   assert.equal(made.length, 1);
+   assert.equal(made[0].url, page);
+ });
+diff --git a/electron/talk-session.node-test.mjs b/electron/talk-session.node-test.mjs
+index b231bfdb196873849f19ada632d29da0e0468c53..bb64e429d912803b8d0fc47a8a0c522851815a11 100644
+--- a/electron/talk-session.node-test.mjs
++++ b/electron/talk-session.node-test.mjs
+@@ -48,15 +48,15 @@ const holdAsk = updates => {
+ test("the box's words and timings are fixed", () => {
+   assert.deepEqual(TALK_TIMING, { replyHideMs: 12_000, noticeHideMs: 4_000, stillWorkingMs: 120_000, hoverRecheckMs: 500, maxListenMs: 60_000 });
+   assert.deepEqual(TALK_TEXT, {
+-    busy: "Voice is in use in MausBot",
+-    serverDown: "Open MausBot to talk",
+-    starting: "MausBot is still starting. Try again in a moment.",
+-    noMausbot: "Set up MausBot first, then try again.",
+-    moved: "MausBot lives on My Cloud now — talk to it there",
++    busy: "Voice is in use in woowtechbot",
++    serverDown: "Open woowtechbot to talk",
++    starting: "woowtechbot is still starting. Try again in a moment.",
++    noMausbot: "Set up woowtechbot first, then try again.",
++    moved: "woowtechbot lives on My Cloud now — talk to it there",
+     permission: "Talking needs Microphone + Speech Recognition access — System Settings → Privacy & Security.",
+     dictationOff: "Turn on Dictation in System Settings → Keyboard, then try again.",
+     unavailable: "Talking couldn't start. Try again.",
+-    failed: "MausBot couldn't take that · Open chat",
++    failed: "woowtechbot couldn't take that · Open chat",
+   });
+   assert.ok(Object.isFrozen(TALK_TIMING));
+   assert.ok(Object.isFrozen(TALK_TEXT));
+@@ -135,7 +135,7 @@ test("voice in use refuses without listening", () => {
+   const h = harness({ busy: true }); h.session.press();
+   assert.deepEqual(h.starts, []);
+   assert.equal(h.prepares, 0);
+-  assert.deepEqual(h.views, [{ state: "error", text: "Voice is in use in MausBot", textCode: "native.talk.voiceBusy" }]);
++  assert.deepEqual(h.views, [{ state: "error", text: "Voice is in use in woowtechbot", textCode: "native.talk.voiceBusy" }]);
+   mock.timers.tick(3_999); assert.equal(h.closed, 0);
+   mock.timers.tick(1); assert.equal(h.closed, 1);
+ });
+@@ -181,10 +181,10 @@ test("permission and setup problems say what to fix, in the composer's words: on
+ 
+ test("a server that can't take asks says why and stops listening: down, still starting, no MausBot, or moved to My Cloud", async () => {
+   const notices = [
+-    ["server-down", "Open MausBot to talk", "native.talk.openMausBot"],
++    ["server-down", "Open woowtechbot to talk", "native.talk.openMausBot"],
+     ["starting", TALK_TEXT.starting, "native.talk.starting"],
+     ["no-mausbot", TALK_TEXT.noMausbot, "native.talk.setUpFirst"],
+-    ["moved", "MausBot lives on My Cloud now — talk to it there", "native.talk.movedToCloud"],
++    ["moved", "woowtechbot lives on My Cloud now — talk to it there", "native.talk.movedToCloud"],
+   ];
+   for (const [code, text, textCode] of notices) {
+     const h = harness({ prepare: async () => { throw new TalkServerError(code); } });
+@@ -199,7 +199,7 @@ test("a server that can't take asks says why and stops listening: down, still st
+   }
+ });
+ 
+-test("a server that goes away as the words are sent says Open MausBot to talk", async () => {
++test("a server that goes away as the words are sent says Open woowtechbot to talk", async () => {
+   let fail;
+   const late = harness({ prepare: () => new Promise((_, reject) => { fail = reject; }) });
+   late.session.press(); say(late, "hello"); release(late); await flush();
+diff --git a/src/components/AboutDialog.edition.test.ts b/src/components/AboutDialog.edition.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..35e549b476b7a724a6db6e234d9aedd72aa702f4
+--- /dev/null
++++ b/src/components/AboutDialog.edition.test.ts
+@@ -0,0 +1,21 @@
++// woowtechbot desktop: the About dialog's version line names the edition's release and the OpenMausBot release inside it.
++import { describe, expect, it } from "vitest";
++
++import { desktopEditionVersion, editionVersionLine } from "./AboutDialog";
++
++describe("woowtechbot: the edition's version line", () => {
++  it("reads 'woowtechbot 0.1.8（核心 OpenMausBot 0.1.219）' in Chinese and '(core …)' otherwise", () => {
++    expect(editionVersionLine({ edition: "0.1.8", core: "0.1.219", product: "woowtechbot", locale: "zh-tw" })).toBe("woowtechbot 0.1.8（核心 OpenMausBot 0.1.219）");
++    expect(editionVersionLine({ edition: "0.1.8", core: "0.1.219", product: "woowtechbot", locale: "zh" })).toBe("woowtechbot 0.1.8（核心 OpenMausBot 0.1.219）");
++    expect(editionVersionLine({ edition: "0.1.8", core: "0.1.219", product: "woowtechbot", locale: "en" })).toBe("woowtechbot 0.1.8 (core OpenMausBot 0.1.219)");
++  });
++
++  it("is absent without the edition's number (a build without it) or outside the desktop app (no core version from it)", () => {
++    expect(editionVersionLine({ edition: "", core: "0.1.219", product: "woowtechbot", locale: "zh-tw" })).toBeNull();
++    expect(editionVersionLine({ edition: "0.1.8", core: undefined, product: "woowtechbot", locale: "zh-tw" })).toBeNull();
++  });
++
++  it("is empty in a test build, which sets no WOOWTECHBOT_DESKTOP_VERSION", () => {
++    expect(desktopEditionVersion()).toBe("");
++  });
++});
+diff --git a/src/components/onboarding/WelcomeFlow.test.ts b/src/components/onboarding/WelcomeFlow.test.ts
+index adb4064ab54be1be99d52eb8f89870c756145b27..f381d5934ffaed6e1783d2e8bd3a7c51ff8f143c 100644
+--- a/src/components/onboarding/WelcomeFlow.test.ts
++++ b/src/components/onboarding/WelcomeFlow.test.ts
+@@ -155,7 +155,18 @@ describe("What's new", () => {
+   });
+ });
+ 
+-describe("the usage-data box", () => {
++// woowtechbot desktop: this edition sends no usage data, so the welcome never shows the box (patch 0043).
++describe("woowtechbot: no usage-data box", () => {
++  it("is never shown, and leaving the welcome saves no usage-data choice to the server", async () => {
++    f.state = { ...f.state, instances: [signIn()] };
++    await show();
++    expect(host.querySelector("[data-welcome-usage-data]")).toBeNull();
++    await press("Set up later");
++    expect(saved().filter((patch) => patch.privacy)).toEqual([]);
++  });
++});
++
++describe.skip("the usage-data box (upstream; woowtechbot shows none)", () => {
+   const box = () => host.querySelector<HTMLInputElement>("[data-welcome-usage-data]");
+   const privacy = () => saved().filter((patch) => patch.privacy).map((patch) => patch.privacy);
+ 

@@ -34,6 +34,35 @@ jobs:
       - name: Patches match the lock files and give the recorded source tree
         run: bash scripts/prepare-source.sh "$RUNNER_TEMP/src"
 
+  electron-tests:
+    name: Upstream Electron unit tests (with the desktop patches)
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Enable corepack (the pnpm version pinned by upstream's package.json)
+        run: corepack enable
+      - name: Prepare the patched source
+        run: bash scripts/prepare-source.sh "$RUNNER_TEMP/src"
+      - name: Install dependencies
+        working-directory: ${{ runner.temp }}/src
+        env:
+          COREPACK_ENABLE_DOWNLOAD_PROMPT: 0
+        run: corepack pnpm install --frozen-lockfile
+      - name: Prepare the Electron runtime the tests import
+        working-directory: ${{ runner.temp }}/src
+        run: node --input-type=commonjs -e "require('electron')"
+      - name: node --test electron/*.node-test.mjs
+        working-directory: ${{ runner.temp }}/src
+        timeout-minutes: 15
+        run: node --test --test-concurrency=2 electron/*.node-test.mjs
+
   linux:
     name: Ubuntu ${{ matrix.arch }} (AppImage, deb)
     needs: checks
