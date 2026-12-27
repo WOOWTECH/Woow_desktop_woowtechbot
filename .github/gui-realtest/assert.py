@@ -75,7 +75,13 @@ def gui(d):
 
 
 check("SHA256SUMS file verifies", rc("sha256-check") == 0, text("sha256-check.txt"))
-check(f"hashes equal the ones recorded for build run {text('build-run.txt')}", rc("sha256-pinned") == 0 and bool(text("build-run.txt")), text("sha256-pinned.txt"))
+check(f"hashes equal the ones pinned for {text('build-run.txt')}", rc("sha256-pinned") == 0 and bool(text("build-run.txt")), text("sha256-pinned.txt"))
+if (out / "stable-copies.rc").exists():
+    check("stable-named copies are byte-identical to the versioned files", rc("stable-copies") == 0, text("stable-copies.txt"))
+check("fresh start looks up none of upstream's hosted services", rc("launch-network") == 0
+      and "ok: a fresh" in text("launch-network.txt"), text("launch-network.txt")[-600:])
+info["runner"] = text("runner.txt")
+info["launch_network"] = text("launch-network.txt")[-1500:]
 
 if platform == "linux":
     gui("appimage")
@@ -127,7 +133,9 @@ elif platform == "mac":
     info["syspolicy_check"] = text("syspolicy-check.txt")
     info["scheme_handler"] = text("scheme-handler.txt")
     info["info_plist"] = text("info-plist.txt")
-    info["runner"] = text("runner.txt")
+    info["launch_arch"] = text("launch-arch.txt")
+    check(f"launched the {text('launch-arch.txt')} app on a {text('runner.txt').splitlines()[-1] if text('runner.txt') else '?'} runner",
+          text("launch-arch.txt") in ("arm64", "x64"), text("runner.txt"))
     info["codesign_dmg_arm64"] = text("codesign-dmg-arm64.txt")
 
 summary = {"platform": platform, "pass": all(c["pass"] for c in checks), "checks": checks, "info": info}

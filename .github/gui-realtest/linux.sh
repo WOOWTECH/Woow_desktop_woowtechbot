@@ -1,23 +1,40 @@
 #!/usr/bin/env bash
-# GUI check of the built Ubuntu x64 packages on a GitHub runner: checksums, then the AppImage and the installed deb,
-# each started like a new user would (fresh HOME, no account) on Xvfb and walked to About over DevTools.
+# GUI check of the Ubuntu packages (x64 or arm64, LINUX_ARCH) on a GitHub runner: checksums, the stable-named copies, then
+# the AppImage and the installed deb, each started like a new user would (fresh HOME, no account) on Xvfb and walked to
+# About over DevTools.
 # Every result goes to OUTDIR (text, rc files, report.json, screenshots); assert.py decides pass or fail afterwards.
 # Usage: linux.sh PKG_DIR OUTDIR
 set -uo pipefail
 pkg="$(cd "$1" && pwd -P)"; out="$2"; mkdir -p "$out"; out="$(cd "$out" && pwd -P)"
 here="$(cd "$(dirname "$0")" && pwd -P)"
 version=0.1.8
-appimage="$pkg/woowtechbot-$version-x86_64.AppImage"
-deb="$pkg/woowtechbot-$version-amd64.deb"
-# The build run and the hashes recorded for it (SHA256SUMS-linux-x64.txt in that run's log), set by the workflow.
-run_id="${LINUX_RUN_ID:?LINUX_RUN_ID}"
+arch="${LINUX_ARCH:-x64}"
+case "$arch" in
+  x64) appimage="$pkg/woowtechbot-$version-x86_64.AppImage"; deb="$pkg/woowtechbot-$version-amd64.deb"
+       stable_appimage="$pkg/woowtechbot.AppImage"; stable_deb="$pkg/woowtechbot-amd64.deb" ;;
+  arm64) appimage="$pkg/woowtechbot-$version-arm64.AppImage"; deb="$pkg/woowtechbot-$version-arm64.deb"
+       stable_appimage="$pkg/woowtechbot-arm64.AppImage"; stable_deb="$pkg/woowtechbot-arm64.deb" ;;
+  *) echo "LINUX_ARCH must be x64 or arm64" >&2; exit 2 ;;
+esac
+# Where the packages came from and the hashes pinned for them, set by the workflow.
+source_label="${PKG_SOURCE:?PKG_SOURCE}"
 pinned="${LINUX_PINNED_SHA256:?LINUX_PINNED_SHA256}"
-echo "$run_id" > "$out/build-run.txt"
+echo "$source_label" > "$out/build-run.txt"
+{ uname -m; . /etc/os-release; echo "$PRETTY_NAME"; } > "$out/runner.txt" 2>&1
 
 rec() { echo "$2" > "$out/$1.rc"; }
 
-(cd "$pkg" && sha256sum -c SHA256SUMS-linux-x64.txt) > "$out/sha256-check.txt" 2>&1; rec sha256-check $?
+(cd "$pkg" && sha256sum -c "SHA256SUMS-linux-$arch.txt") > "$out/sha256-check.txt" 2>&1; rec sha256-check $?
 (cd "$pkg" && echo "$pinned" | sha256sum -c -) > "$out/sha256-pinned.txt" 2>&1; rec sha256-pinned $?
+# The README links /releases/latest/download/<stable name>: those copies must be the same bytes as the versioned files.
+{ cmp "$stable_appimage" "$appimage" && cmp "$stable_deb" "$deb" && echo "stable copies are byte-identical"; } > "$out/stable-copies.txt" 2>&1; rec stable-copies $?
+
+# 0. The build's launch check on these very bytes: a fresh start (clean env, fresh HOME) for 90 s under strace; it fails
+#    when any host name of upstream's hosted services is looked up.
+case "$arch" in x64) export APPIMAGE_ARCH=x86_64 ;; arm64) export APPIMAGE_ARCH=arm64 ;; esac
+chmod +x "$appimage"
+bash "$here/../../scripts/check-launch-network.sh" "$pkg" 90 > "$out/launch-network.txt" 2>&1; rec launch-network $?
+cp "${RUNNER_TEMP:-/tmp}/launch-network/app.log" "$out/launch-network-app.log" 2>/dev/null
 
 Xvfb :99 -screen 0 1440x900x24 -nolisten tcp > "$out/xvfb.log" 2>&1 &
 xvfb_pid=$!

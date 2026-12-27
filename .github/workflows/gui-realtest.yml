@@ -1,7 +1,8 @@
-# GUI check of already-built packages on GitHub runners. Runs only for a push to this test branch; builds and publishes
-# nothing. Both jobs test build run BUILD_RUN_ID (PR #1 head with core rev3): the Ubuntu x64 AppImage and deb, and the
-# Mac dmg/zip, each checked against the hashes that run recorded, then walked to About (version line, and where About's
-# GitHub link goes).
+# GUI check of the packages in the DRAFT release v0.1.8, the exact bytes that would be published. Runs only for a push to
+# this test branch; builds nothing and changes nothing about the release: fetch-draft.sh only lists releases and
+# downloads asset bytes (a draft is visible to this workflow's token only with contents: write). Each job checks the files
+# against the release's SHA256SUMS and against the hashes pinned below, compares the stable-named copies, checks a fresh
+# start for upstream host lookups, then walks the app to About (version line, where About's GitHub link goes).
 name: GUI real test (test branch)
 
 on:
@@ -9,58 +10,38 @@ on:
     branches: [test/gui-realtest-20261227]
 
 env:
-  BUILD_RUN_ID: "52124711182"
-  MAC_RUN_ID: "52124711182"
-  LINUX_RUN_ID: "52124711182"
+  RELEASE_TAG: v0.1.8
+  PKG_SOURCE: "draft release v0.1.8"
   MAC_PINNED_SHA256: |-
-    1de72dc1e6e5ea42538e239c40525a20e67ab35d3f34bfc1441f8ef27b79616b  woowtechbot-0.1.8-arm64.dmg
-    f9012f898214a0633f45123f1ce90136043077baf5c2ab0fd7221dc191e336d8  woowtechbot-0.1.8-x64.dmg
-    05a1756fea3eda0c4fc71d332bd98316e1dc8d7a6bf7d1b04e3518d48682d13d  woowtechbot-0.1.8-arm64.zip
-    ffc1d419cdf40a451ecc0ed2ce7dc1bc082fa386d393145d67eee0d2f9e58492  woowtechbot-0.1.8-x64.zip
-  LINUX_PINNED_SHA256: |-
-    3a8554cec10f9047b1cc2c7d367ae8f92f0d30ba7edc4b01585e857575e04e3c  woowtechbot-0.1.8-x86_64.AppImage
-    e2e04968bed343748ceb334f093bee0cdb2d29d964fa513fc408432559982532  woowtechbot-0.1.8-amd64.deb
+    8e97f81578c417cae5693890d0b065c83d177007230e701186a12a44842162d1  woowtechbot-0.1.8-arm64.dmg
+    8672485680d92b0a98bcb1ef9b14fbc7833befea1b629cb17f001c61c76d86b1  woowtechbot-0.1.8-x64.dmg
+    ca9f68cb08ee5b784ef81a995af56e309fac92a3d853d11e22f6b6aabe984c28  woowtechbot-0.1.8-arm64.zip
+    b7a9c7defe8b7e79867f0dc594af0094bf7fc2587631b8c51e40d91764d92194  woowtechbot-0.1.8-x64.zip
+  LINUX_X64_PINNED_SHA256: |-
+    e80683b762652a8c65a3896502e40ece80cb005513918c5e187ed00e4d7f36fd  woowtechbot-0.1.8-x86_64.AppImage
+    24040d6506791ddbcde0c09aa23740064cffddca82236807437e4db37350fe54  woowtechbot-0.1.8-amd64.deb
+  LINUX_ARM64_PINNED_SHA256: |-
+    24eb0f4b34e3f20487e0df013bcfa4928af37469afbb9601dba04f0e22c5c488  woowtechbot-0.1.8-arm64.AppImage
+    1954287db3e9544e4e038e18f272b0dd6b189654f7ab5e50577c7315ee0bb5ab  woowtechbot-0.1.8-arm64.deb
 
 permissions:
-  contents: read
+  contents: write
   actions: read
 
 jobs:
   linux:
-    name: Ubuntu 24.04 x64 (AppImage + deb on Xvfb)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-      - uses: actions/download-artifact@v4
-        with:
-          name: woowtechbot-linux-x64
-          path: ${{ runner.temp }}/pkg
-          run-id: ${{ env.LINUX_RUN_ID }}
-          github-token: ${{ github.token }}
-      - name: Display, fonts and desktop tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xvfb xauth fonts-noto-cjk desktop-file-utils xdg-utils imagemagick
-      - name: Checksums, AppImage and deb walked to About
-        run: bash .github/gui-realtest/linux.sh "$RUNNER_TEMP/pkg" "$RUNNER_TEMP/out"
-      - name: Results
-        run: python3 -I .github/gui-realtest/assert.py "$RUNNER_TEMP/out" linux
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: gui-realtest-linux-x64
-          path: ${{ runner.temp }}/out
-          retention-days: 14
-
-  mac:
-    name: macOS 15 arm64 (Gatekeeper, notarization, app walked to About)
-    runs-on: macos-15
+    name: Ubuntu 24.04 ${{ matrix.arch }} (AppImage + deb on Xvfb)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+            files: woowtechbot-0.1.8-x86_64.AppImage woowtechbot-0.1.8-amd64.deb woowtechbot.AppImage woowtechbot-amd64.deb SHA256SUMS-linux-x64.txt latest-linux.yml
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            files: woowtechbot-0.1.8-arm64.AppImage woowtechbot-0.1.8-arm64.deb woowtechbot-arm64.AppImage woowtechbot-arm64.deb SHA256SUMS-linux-arm64.txt latest-linux-arm64.yml
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -69,19 +50,64 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - uses: actions/download-artifact@v4
+      - name: Files of the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/gui-realtest/fetch-draft.sh "$RELEASE_TAG" "$RUNNER_TEMP/pkg" "$RUNNER_TEMP/out/release.json" ${{ matrix.files }}
+      - name: Display, fonts, desktop tools, strace
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb xauth fonts-noto-cjk desktop-file-utils xdg-utils imagemagick strace
+      - name: Checksums, fresh-start lookups, AppImage and deb walked to About
+        env:
+          LINUX_ARCH: ${{ matrix.arch }}
+        run: |
+          if [ "$LINUX_ARCH" = x64 ]; then export LINUX_PINNED_SHA256="$LINUX_X64_PINNED_SHA256"; else export LINUX_PINNED_SHA256="$LINUX_ARM64_PINNED_SHA256"; fi
+          bash .github/gui-realtest/linux.sh "$RUNNER_TEMP/pkg" "$RUNNER_TEMP/out"
+      - name: Results
+        run: python3 -I .github/gui-realtest/assert.py "$RUNNER_TEMP/out" linux
+      - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: woowtechbot-mac
-          path: ${{ runner.temp }}/pkg
-          run-id: ${{ env.MAC_RUN_ID }}
-          github-token: ${{ github.token }}
-      - name: Checksums, Gatekeeper, notarization, app walked to About
+          name: gui-realtest-linux-${{ matrix.arch }}
+          path: ${{ runner.temp }}/out
+          retention-days: 14
+
+  mac:
+    name: ${{ matrix.runner }} (Gatekeeper, notarization, ${{ matrix.arch }} app walked to About)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-15
+          - arch: x64
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Files of the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          bash .github/gui-realtest/fetch-draft.sh "$RELEASE_TAG" "$RUNNER_TEMP/pkg" "$RUNNER_TEMP/out/release.json"
+          woowtechbot-0.1.8-arm64.dmg woowtechbot-0.1.8-x64.dmg woowtechbot-0.1.8-arm64.zip woowtechbot-0.1.8-x64.zip
+          woowtechbot.dmg woowtechbot-intel.dmg SHA256SUMS-mac.txt latest-mac.yml
+      - name: Checksums, Gatekeeper, notarization, fresh-start lookups, app walked to About
+        env:
+          MAC_LAUNCH_ARCH: ${{ matrix.arch }}
         run: bash .github/gui-realtest/mac.sh "$RUNNER_TEMP/pkg" "$RUNNER_TEMP/out"
       - name: Results
         run: python3 -I .github/gui-realtest/assert.py "$RUNNER_TEMP/out" mac
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: gui-realtest-mac
+          name: gui-realtest-mac-${{ matrix.arch }}
           path: ${{ runner.temp }}/out
           retention-days: 14

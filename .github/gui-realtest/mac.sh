@@ -1,16 +1,19 @@
 #!/usr/bin/env bash
 # GUI check of the built Mac packages on an Apple silicon GitHub runner (macos-15): checksums, Gatekeeper and notarization of the
-# dmgs and of the app with the download quarantine attribute kept, the URL scheme, then the arm64 app started and walked
-# to About over DevTools. Every result goes to OUTDIR; assert.py decides pass or fail afterwards.
+# dmgs and of the app with the download quarantine attribute kept, the URL scheme, then the app of MAC_LAUNCH_ARCH
+# started and walked to About over DevTools, with every DNS query on the machine recorded from before the first open. Every result goes to OUTDIR; assert.py decides pass or fail afterwards.
 # Usage: mac.sh PKG_DIR OUTDIR
 set -uo pipefail
 pkg="$(cd "$1" && pwd -P)"; out="$2"; mkdir -p "$out"; out="$(cd "$out" && pwd -P)"
 here="$(cd "$(dirname "$0")" && pwd -P)"
 version=0.1.8
-# The build run and the hashes recorded for it (SHA256SUMS-mac.txt in that run's log), set by the workflow.
-run_id="${MAC_RUN_ID:?MAC_RUN_ID}"
+# Where the packages came from and the hashes pinned for them, set by the workflow. MAC_LAUNCH_ARCH: which dmg's app is
+# copied to /Applications and started (arm64 on Apple silicon, x64 on an Intel runner).
+source_label="${PKG_SOURCE:?PKG_SOURCE}"
 pinned="${MAC_PINNED_SHA256:?MAC_PINNED_SHA256}"
-echo "$run_id" > "$out/build-run.txt"
+launch_arch="${MAC_LAUNCH_ARCH:-arm64}"
+echo "$source_label" > "$out/build-run.txt"
+echo "$launch_arch" > "$out/launch-arch.txt"
 
 rec() { echo "$2" > "$out/$1.rc"; }
 run() { # NAME CMD...: keep the output and the exit code of one check
@@ -21,6 +24,9 @@ run() { # NAME CMD...: keep the output and the exit code of one check
 { sw_vers; uname -m; } > "$out/runner.txt" 2>&1
 (cd "$pkg" && shasum -a 256 -c SHA256SUMS-mac.txt) > "$out/sha256-check.txt" 2>&1; rec sha256-check $?
 (cd "$pkg" && echo "$pinned" | shasum -a 256 -c -) > "$out/sha256-pinned.txt" 2>&1; rec sha256-pinned $?
+# The README links /releases/latest/download/<stable name>: those copies must be the same bytes as the versioned files.
+{ cmp "$pkg/woowtechbot.dmg" "$pkg/woowtechbot-$version-arm64.dmg" && cmp "$pkg/woowtechbot-intel.dmg" "$pkg/woowtechbot-$version-x64.dmg" \
+  && echo "stable copies are byte-identical"; } > "$out/stable-copies.txt" 2>&1; rec stable-copies $?
 
 # The attribute a browser download gets; Gatekeeper evaluates quarantined files the way it does on a first open.
 quarantine="0081;$(printf %x "$(date +%s)");Safari;$(uuidgen)"
@@ -42,7 +48,7 @@ for arch in arm64 x64; do
 done
 
 mnt="$(mktemp -d)/dmg"; mkdir -p "$mnt"
-run hdiutil-attach hdiutil attach -nobrowse -readonly -noautoopen -mountpoint "$mnt" "$pkg/woowtechbot-$version-arm64.dmg"
+run hdiutil-attach hdiutil attach -nobrowse -readonly -noautoopen -mountpoint "$mnt" "$pkg/woowtechbot-$version-$launch_arch.dmg"
 ls -la "$mnt" > "$out/dmg-contents.txt" 2>&1
 run spctl-app-on-dmg spctl -a -vv "$mnt/woowtechbot.app"
 app=/Applications/woowtechbot.app
@@ -65,7 +71,7 @@ run url-types plutil -extract CFBundleURLTypes json -o - "$app/Contents/Info.pli
 
 # The app as shipped in the zip (the updater's download) has its own stapled ticket; compare with the dmg's copy above.
 zipdir="$(mktemp -d)"
-ditto -x -k "$pkg/woowtechbot-$version-arm64.zip" "$zipdir" > /dev/null 2>&1
+ditto -x -k "$pkg/woowtechbot-$version-$launch_arch.zip" "$zipdir" > /dev/null 2>&1
 run stapler-zip-app xcrun stapler validate "$zipdir/woowtechbot.app"
 
 # Ask for Traditional Chinese the way a Taiwanese Mac would.
@@ -77,6 +83,17 @@ stop() {
   pkill -TERM -f "$app/Contents/" 2>/dev/null; pkill -TERM -f "open -n $app" 2>/dev/null; sleep 5
   pkill -KILL -f "$app/Contents/" 2>/dev/null; pkill -KILL -f "open -n $app" 2>/dev/null; sleep 2
 }
+
+# Every DNS query on the machine from here until the app is stopped: a fresh start may look up none of upstream's hosted
+# services (the README's upstream-domains section). mDNSResponder asks the runner's resolver over the network, so the
+# queries are on the wire whichever process made them.
+sudo tcpdump -i any -n -U -w "$out/dns.pcap" 'port 53' > "$out/tcpdump.log" 2>&1 &
+tcpdump_pid=$!
+sleep 3
+if ! kill -0 "$tcpdump_pid" 2>/dev/null; then
+  sudo tcpdump -i en0 -n -U -w "$out/dns.pcap" 'port 53' >> "$out/tcpdump.log" 2>&1 &
+  tcpdump_pid=$!; sleep 3
+fi
 
 # 1. First open with the quarantine attribute still on the app, as after a download. macOS then asks the person to
 #    confirm opening a downloaded app, and open(1) waits for that answer, so it runs in the background and the screen is
@@ -110,6 +127,10 @@ else
   stop
   kill "$open_pid" 2>/dev/null
 fi
+
+sleep 2; sudo kill -INT "$tcpdump_pid" 2>/dev/null; sleep 2
+tcpdump -n -r "$out/dns.pcap" > "$out/dns-queries.txt" 2>&1
+python3 -I "$here/dns_names.py" "$out/dns-queries.txt" > "$out/launch-network.txt" 2>&1; rec launch-network $?
 
 # What macOS would open woowtechbot:// with, now that the app has been opened once.
 to 30 osascript -l JavaScript -e 'ObjC.import("AppKit"); var a = $.NSWorkspace.sharedWorkspace.URLForApplicationToOpenURL($.NSURL.URLWithString("woowtechbot://open")); a.isNil() ? "none" : a.path.js' > "$out/scheme-handler.txt" 2>&1
