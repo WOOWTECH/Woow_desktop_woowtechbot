@@ -298,19 +298,27 @@ index be67015d685c2e1f127075fd6dffcace93076a1a..ea9e21b9fd51169ba44299b401030f6c
 +  for (let i = 0; i < argv.length; i += 1) argv[i] = editionLink(argv[i]);
  }
 diff --git a/src/components/AboutDialog.tsx b/src/components/AboutDialog.tsx
-index 4e57ff7df5cd212941436de42179fcffcedd6515..8692b7312e0424bfc25357f8b0b6f560409d0797 100644
+index 4e57ff7df5cd212941436de42179fcffcedd6515..2259e9f14ce3f1543f5e9cfc0e294af245e10dee 100644
 --- a/src/components/AboutDialog.tsx
 +++ b/src/components/AboutDialog.tsx
-@@ -10,7 +10,7 @@ import {
+@@ -1,4 +1,4 @@
+-import { useEffect, useRef } from "react";
++import { useEffect, useRef, useState } from "react";
+ 
+ import {
+   APP_NAME,
+@@ -9,8 +9,8 @@ import {
+   openExternalLink,
    platformLabel,
  } from "@/lib/app-links";
- import { productLinks, productName } from "@/lib/brand";
+-import { productLinks, productName } from "@/lib/brand";
 -import { t } from "@/lib/i18n";
++import { bootstrapBrand, productLinks, productName } from "@/lib/brand";
 +import { activeLocale, t } from "@/lib/i18n";
  import { useOtherServerName } from "@/lib/other-server";
  
  /** The app's own version first; `server` (useOtherServerName: set only when the app's window shows another server) adds a
-@@ -26,6 +26,19 @@ export function aboutVersionLines({ app, bundle, platform, server }: {
+@@ -26,9 +26,33 @@ export function aboutVersionLines({ app, bundle, platform, server }: {
    return server ? [line(app.version), t("about.connectedTo", { name: server, version: bundle })] : [line(app.version)];
  }
  
@@ -330,7 +338,21 @@ index 4e57ff7df5cd212941436de42179fcffcedd6515..8692b7312e0424bfc25357f8b0b6f560
  export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
    const closeRef = useRef<HTMLButtonElement>(null);
    const server = useOtherServerName(open);
-@@ -46,7 +59,10 @@ export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => v
++  const [, setBrandAnswered] = useState(0);
++
++  // woowtechbot desktop: the page asks the bundled server for its brand once, at start-up and with a short timeout. On a
++  // slow first start that answer can miss, and with it this edition's release and feedback links; ask again when About
++  // opens without them (patch 0043).
++  useEffect(() => {
++    if (!open || productLinks().releases) return;
++    let live = true;
++    void bootstrapBrand().then(() => { if (live) setBrandAnswered((n) => n + 1); });
++    return () => { live = false; };
++  }, [open]);
+ 
+   useEffect(() => {
+     if (!open) return;
+@@ -46,7 +70,10 @@ export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => v
    if (!open) return null;
  
    const { releases, feedback } = productLinks();
@@ -342,6 +364,28 @@ index 4e57ff7df5cd212941436de42179fcffcedd6515..8692b7312e0424bfc25357f8b0b6f560
  
    return (
      <div
+diff --git a/src/components/UpdateIndicator.tsx b/src/components/UpdateIndicator.tsx
+index a6b04eae1f2cab1ea4f733b57249fa288805c4cd..3d5ea51e9ae62e9b5cc4fad4f01125fda1faa578 100644
+--- a/src/components/UpdateIndicator.tsx
++++ b/src/components/UpdateIndicator.tsx
+@@ -4,7 +4,7 @@ import { ArrowDown, ArrowDownToLine, Loader2, PackageOpen, RefreshCw, X } from "
+ 
+ import { updaterMessage, useUpdaterState, type UpdaterState } from "@/lib/updater";
+ import { releaseHighlights } from "@/lib/release-highlights";
+-import { desktopAppVersion, openExternalLink } from "@/lib/app-links";
++import { desktopAppVersionLabel, openExternalLink } from "@/lib/app-links";
+ import { productLinks, productName } from "../lib/brand";
+ import { BOT_BUTTON, botButtonStyle } from "@/lib/bot-button";
+ import { cn } from "@/lib/cn";
+@@ -234,7 +234,7 @@ export function UpdateCard({
+               {t("update.card.title")}
+             </h2>
+             <p className="text-[13px] leading-5 text-ink-secondary">
+-              {[state.version ? `${productName()} ${state.version}` : productName(), t("update.card.current", { version: desktopAppVersion() })].join(" · ")}
++              {[state.version ? `${productName()} ${state.version}` : productName(), t("update.card.current", { version: desktopAppVersionLabel() })].join(" · ")}
+             </p>
+           </div>
+         </div>
 diff --git a/src/components/onboarding/WelcomeFlow.tsx b/src/components/onboarding/WelcomeFlow.tsx
 index 28590ceb62a816816fe3fb0713602fb1e6022877..8fbab743fda2061826877b837fff20acb897d4ac 100644
 --- a/src/components/onboarding/WelcomeFlow.tsx
@@ -383,6 +427,93 @@ index 28590ceb62a816816fe3fb0713602fb1e6022877..8fbab743fda2061826877b837fff20ac
      </div>
    );
  }
+diff --git a/src/components/settings/SettingsNav.tsx b/src/components/settings/SettingsNav.tsx
+index 89288521e29038eb4a37c4fbf6502ed6c89a8c8a..a3da0ec87c12aaaa8cfd05a0baaa3cc7265faae0 100644
+--- a/src/components/settings/SettingsNav.tsx
++++ b/src/components/settings/SettingsNav.tsx
+@@ -24,7 +24,7 @@ import { useUpdaterState } from "@/lib/updater";
+ import { imeComposing } from "@/lib/send-key";
+ import { isMacPlatform } from "@/lib/keyboard-shortcuts";
+ import { keySection, type KeyEntry } from "../keys/key-catalog";
+-import { HELP_CENTER_URL, desktopAppVersion } from "@/lib/app-links";
++import { HELP_CENTER_URL, desktopAppVersionLabel } from "@/lib/app-links";
+ import { preloadSettingsPage } from "./pages/SettingsPageBody";
+ 
+ export const NAV_ITEM = "relative flex h-8 touch:h-10 w-full shrink-0 cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-start text-[13px] leading-5 text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
+@@ -79,8 +79,8 @@ export function usePlaceSubLine(place: SettingsPlace): string {
+ export function useAppSubLine(desktop: boolean): string {
+   const update = useUpdaterState();
+   if (!desktop) return t("settings.scope.browser");
+-  if (update?.status === "downloaded") return t("settings.app.updateReadyLine", { version: desktopAppVersion() });
+-  return t("settings.app.upToDateLine", { version: desktopAppVersion() });
++  if (update?.status === "downloaded") return t("settings.app.updateReadyLine", { version: desktopAppVersionLabel() });
++  return t("settings.app.upToDateLine", { version: desktopAppVersionLabel() });
+ }
+ 
+ type Naming = Pick<SettingsContext, "desktop" | "teamLayout">;
+diff --git a/src/components/settings/SettingsPageHeader.tsx b/src/components/settings/SettingsPageHeader.tsx
+index 8ec5a86722753e3e4312bc6e91beef1495d64dae..1903c26d7148daa685a5078fc2b405b382507fa0 100644
+--- a/src/components/settings/SettingsPageHeader.tsx
++++ b/src/components/settings/SettingsPageHeader.tsx
+@@ -3,7 +3,7 @@ import { ChevronLeft } from "lucide-react";
+ import { cn } from "@/lib/cn";
+ import { t } from "@/lib/i18n";
+ import { productName } from "@/lib/brand";
+-import { desktopAppVersion } from "@/lib/app-links";
++import { desktopAppVersionLabel } from "@/lib/app-links";
+ import { versionLine, type SettingsPlace } from "./settings-context";
+ import type { SettingsContext, SettingsPage } from "./settings-index";
+ import type { SettingsSub } from "./settings-shell";
+@@ -29,7 +29,7 @@ function everyPlace(ctx: SettingsContext): ReactNode {
+ }
+ 
+ export function overviewStatus(place: SettingsPlace): string {
+-  if (place.kind === "computer") return `${versionLine(desktopAppVersion())} · ${t("settings.overview.updatesWithApp")}`;
++  if (place.kind === "computer") return `${versionLine(desktopAppVersionLabel())} · ${t("settings.overview.updatesWithApp")}`;
+   return `${place.kind === "server" ? t("settings.place.running") : t("settings.place.alwaysOn")} · ${versionLine()}`;
+ }
+ 
+diff --git a/src/components/settings/pages/AppPages.tsx b/src/components/settings/pages/AppPages.tsx
+index a160a697a61f0285dbad5fd77dc540eb47c677a8..f86dfa01cb92e15b0597d7a1c81064a87264132f 100644
+--- a/src/components/settings/pages/AppPages.tsx
++++ b/src/components/settings/pages/AppPages.tsx
+@@ -2,7 +2,7 @@ import { useState } from "react";
+ import { Plus } from "lucide-react";
+ import { productLinks, productName } from "@/lib/brand";
+ import { setAdvancedMode } from "@/lib/interface-mode";
+-import { HELP_CENTER_URL, desktopAppVersion, openExternalLink } from "@/lib/app-links";
++import { HELP_CENTER_URL, desktopAppVersionLabel, openExternalLink } from "@/lib/app-links";
+ import { t } from "@/lib/i18n";
+ import { useStoreDispatch } from "@/state/store-select";
+ import { AboutDialog } from "../../AboutDialog";
+@@ -47,7 +47,7 @@ export function AppPage() {
+   const desk = ctx.desktop && !ctx.client;
+   const { feedback } = productLinks();
+   const computer = useSwitchToComputer();
+-  const appVersionLine = versionLine(desktopAppVersion());
++  const appVersionLine = versionLine(desktopAppVersionLabel());
+   return <>
+     {ctx.desktop && (
+       <SettingsGroup label={t("settings.updates.title")} block="updates">
+diff --git a/src/lib/app-links.ts b/src/lib/app-links.ts
+index 69b286cd871eef829235bb273d5b509e31524dc0..bbc60b34280d3f674e19ca2cbe832cc159849fe3 100644
+--- a/src/lib/app-links.ts
++++ b/src/lib/app-links.ts
+@@ -46,6 +46,14 @@ export function desktopAppVersion(): string {
+   return (typeof window !== "undefined" && window.ogb?.app?.version) || appVersion();
+ }
+ 
++/** woowtechbot desktop: the app version people see in Settings and the update card. In the desktop app that is this
++ * edition's release, the number on its installers, Releases and updates; desktopAppVersion() stays the OpenMausBot
++ * core's, which the app compares with servers and release notes (patch 0043). */
++export function desktopAppVersionLabel(): string {
++  const edition = typeof __WOOWTECHBOT_DESKTOP_VERSION__ === "string" ? __WOOWTECHBOT_DESKTOP_VERSION__ : "";
++  return edition && typeof window !== "undefined" && window.ogb?.app?.version ? edition : desktopAppVersion();
++}
++
+ const PLATFORM_NAMES: Record<string, string> = {
+   darwin: "macOS",
+   win32: "Windows",
 diff --git a/src/types/ogb.d.ts b/src/types/ogb.d.ts
 index 188da49a102f080b905fea155c71e5de24851f7a..e4ef710f02bc0d4a2eb33113b91353aa8a1af871 100644
 --- a/src/types/ogb.d.ts

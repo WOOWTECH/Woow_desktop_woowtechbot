@@ -689,6 +689,56 @@ index b231bfdb196873849f19ada632d29da0e0468c53..bb64e429d912803b8d0fc47a8a0c5228
    let fail;
    const late = harness({ prepare: () => new Promise((_, reject) => { fail = reject; }) });
    late.session.press(); say(late, "hello"); release(late); await flush();
+diff --git a/src/components/AboutDialog.brand-retry.dom.test.ts b/src/components/AboutDialog.brand-retry.dom.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..1cd9c2320cd0545b39dc0cd6d8971a9f098a8ea9
+--- /dev/null
++++ b/src/components/AboutDialog.brand-retry.dom.test.ts
+@@ -0,0 +1,44 @@
++// @vitest-environment happy-dom
++// woowtechbot desktop: About asks the server for the brand again when the start-up answer was missed (patch 0043).
++import { act, createElement } from "react";
++import { createRoot } from "react-dom/client";
++import { afterEach, expect, it, vi } from "vitest";
++import { applyBrand, DEFAULT_BRAND } from "@/lib/brand";
++import { setLocale } from "@/lib/i18n";
++import { AboutDialog } from "./AboutDialog";
++
++(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
++
++afterEach(() => {
++  applyBrand({ brand: DEFAULT_BRAND, source: "default", file: "" });
++  setLocale("en");
++  vi.unstubAllGlobals();
++  document.body.innerHTML = "";
++});
++
++const labels = () => [...document.querySelectorAll("button")].map((b) => b.textContent?.trim());
++
++it("fetches /api/brand when opened without the edition's links, then shows its releases and feedback", async () => {
++  setLocale("zh-tw");
++  applyBrand({ brand: DEFAULT_BRAND, source: "default", file: "" });
++  const fetchMock = vi.fn(async () => new Response(JSON.stringify({ brand: DEFAULT_BRAND, source: "default", file: "", repository: "https://github.com/WOOWTECH/Woow_desktop_woowtechbot" }), { status: 200, headers: { "content-type": "application/json" } }));
++  vi.stubGlobal("fetch", fetchMock);
++  const host = document.body.appendChild(document.createElement("div"));
++  const root = createRoot(host);
++  await act(async () => { root.render(createElement(AboutDialog, { open: true, onClose: () => {} })); });
++  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
++  expect(fetchMock).toHaveBeenCalledWith("/api/brand", expect.anything());
++  expect(labels()).toEqual(expect.arrayContaining(["版本發布", "傳送意見回饋"]));
++  act(() => root.unmount());
++});
++
++it("does not ask again when the links are already there", async () => {
++  applyBrand({ brand: DEFAULT_BRAND, source: "default", file: "", repository: "https://github.com/WOOWTECH/Woow_desktop_woowtechbot" });
++  const fetchMock = vi.fn();
++  vi.stubGlobal("fetch", fetchMock);
++  const host = document.body.appendChild(document.createElement("div"));
++  const root = createRoot(host);
++  await act(async () => { root.render(createElement(AboutDialog, { open: true, onClose: () => {} })); });
++  expect(fetchMock).not.toHaveBeenCalled();
++  act(() => root.unmount());
++});
 diff --git a/src/components/AboutDialog.edition.test.ts b/src/components/AboutDialog.edition.test.ts
 new file mode 100644
 index 0000000000000000000000000000000000000000..35e549b476b7a724a6db6e234d9aedd72aa702f4

@@ -5,9 +5,9 @@
     "0040-desktop-brand-packaging.patch": "ba9dcee41fc0d0de0816873d3c3e2285a55bfdc523e8bef45bb74c0fb6515d58",
     "0041-desktop-electron-names.patch": "1fff3225a5224494c97d929cbb97a9d5230a63c32d3b4c4919cdb54d3e989773",
     "0042-desktop-hide-cloud-card.patch": "cf50d66f23c3380e08f23ea6f3112fde817339bb47cad266fe7ec1862750094d",
-    "0043-desktop-edition-settings.patch": "516cdad4ce7a2f0e7966272efbba57d7ad8d5e41c6ad84bc5644a2ba9aa7d3a8",
-    "0044-desktop-upstream-tests.patch": "f22b1ac7e7028458b993526d63fcba8099aa17e9cc8b65a3779cd5bc3c14c3b1"
+    "0043-desktop-edition-settings.patch": "c917be06a451630ed1c27d4d8a77b5f9dae355449e11469a61c6082a8f9d5634",
+    "0044-desktop-upstream-tests.patch": "b29f8688b76a590f07699cfcaf661ce836aaf9265caecf0bed5c8432342467a8"
   },
-  "desktop_tree": "5b3f33eafe9af4541c5ef31dc092234a1303988b",
+  "desktop_tree": "26dc714ae0b8f1b080632cb1bb49736966e85bcd",
   "notes": "desktop_tree is the Git tree of the upstream release without enterprise/ after every patch in patches/series; scripts/prepare-source.sh checks it."
 }

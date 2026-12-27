@@ -54,7 +54,7 @@ woowtechbot 有四種形式，介面、繁體中文翻譯與功能來自同一�
 | Podman | 任何 Linux 主機 | 自己管理的伺服器 |
 | PaaS | WOOWTECH 雲端平台 | 不想自己維護主機 |
 
-桌面版本身就有一台內建伺服器（資料存在 `~/.openmausbot`）。也可以在 **設定 → 連線** 加入自架伺服器的網址，在同一個視窗切換「這台電腦」與伺服器。
+桌面版本身就有一台內建伺服器（資料存在 `~/.openmausbot`）。也可以在 **設定 → 這個應用程式 → 你的電腦 → 連線到另一台電腦** 加入自架伺服器，在同一個視窗切換「這台電腦」與伺服器。
 
 ## 和上游 OpenMausBot 的差異
 
@@ -81,8 +81,10 @@ woowtechbot 有四種形式，介面、繁體中文翻譯與功能來自同一�
 已知限制：
 
 - 機器人與對話資料仍放在 `~/.openmausbot`（與上游 OpenMausBot 桌面程式相同的資料夾），請不要在同一台電腦同時安裝兩者。
-- 桌面版的發行版本（例如 0.1.8）和內含的 OpenMausBot 版本（例如 0.1.219）是兩個號碼。安裝檔、自動更新與 Release 用前者；「關於」兩個都顯示；設定頁與伺服器、手機互通時用後者。
-- 自架伺服器網頁上的「在應用程式中開啟」連結目前仍是 `openmausbot://`，這個版本不接收；請改用 **設定 → 連線** 輸入伺服器網址加入。
+- 桌面版的發行版本（例如 0.1.8）和內含的 OpenMausBot 版本（例如 0.1.219）是兩個號碼。安裝檔、自動更新、Release 與設定裡的「這個應用程式」用前者；「關於」兩個都顯示；與伺服器、手機互通及上游的新功能說明用後者。
+- 讀取 Excel（.xlsx）附件要用電腦上的 Python 3 與 openpyxl（Ubuntu：`sudo apt install python3-openpyxl`）；沒有時機器人會回報「XLSX reader unavailable」。PDF、CSV 等不需要。
+- 「產生檔案」（generate_file，讓機器人直接做出 Word、PowerPoint、PDF、影片等）需要伺服器映像內建的轉檔工具，桌面版沒有附，機器人會回報「This server does not have the document/video renderer installed.」；把電腦上已有的檔案傳給你（attach_file）不受影響。
+- 自架伺服器網頁上的「在應用程式中開啟」連結目前仍是 `openmausbot://`，這個版本不接收；請改用 **設定 → 這個應用程式 → 你的電腦 → 連線到另一台電腦**，貼上伺服器顯示的連結，或輸入它的位址和配對碼。
 - 在 Ubuntu 上，視窗沿用上游的桌面識別名稱（`com.openmausbot.app`，讓電腦操作功能認得自己的視窗），選單中顯示的名稱是 woowtechbot；deb 套件因此與上游的 `openmausbot` 套件互斥。
 
 ## 建置
