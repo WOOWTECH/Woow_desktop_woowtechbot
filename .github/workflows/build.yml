@@ -33,6 +33,13 @@ jobs:
         run: python3 scripts/check-secrets.py
       - name: Patches match the lock files and give the recorded source tree
         run: bash scripts/prepare-source.sh "$RUNNER_TEMP/src"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Sentences about upstream's phone app name MausBot after the rebrand
+        run: |
+          sh branding/rebrand.sh "$RUNNER_TEMP/src" --skip-code
+          node scripts/check-phone-app-wording.mjs "$RUNNER_TEMP/src"
 
   electron-tests:
     name: Upstream Electron unit tests (with the desktop patches)
@@ -62,6 +69,16 @@ jobs:
         working-directory: ${{ runner.temp }}/src
         timeout-minutes: 15
         run: node --test --test-concurrency=2 electron/*.node-test.mjs
+      # The vitest files of electron/ and of the pages the desktop patches change (About, the Settings version lines, the
+      # welcome, Add a device). *.electron.test.mjs files start a real Electron and a terminal, so they stay out.
+      - name: vitest electron/ and the pages the desktop patches change
+        working-directory: ${{ runner.temp }}/src
+        timeout-minutes: 15
+        run: >-
+          corepack pnpm exec vitest run --maxWorkers=2 --exclude 'electron/*.electron.test.mjs'
+          electron/ src/components/AboutDialog src/lib/app-links src/components/onboarding/WelcomeFlow
+          src/components/settings/pages/DevicesPage src/components/devices src/components/UpdateIndicator
+          src/components/settings/SettingsPageHeader src/components/settings/SettingsNav
 
   linux:
     name: Ubuntu ${{ matrix.arch }} (AppImage, deb)
@@ -97,6 +114,11 @@ jobs:
         run: bash scripts/build-desktop.sh "$RUNNER_TEMP/src" ${{ matrix.steps }}
       - name: Check the packages
         run: bash scripts/check-linux-packages.sh "$RUNNER_TEMP/src/release" ${{ matrix.arch }}
+      - name: A fresh launch contacts none of upstream's hosted services
+        if: matrix.arch == 'x64'
+        run: |
+          sudo apt-get install -y --no-install-recommends xvfb xauth strace
+          bash scripts/check-launch-network.sh "$RUNNER_TEMP/src/release" 90
       - uses: actions/upload-artifact@v4
         with:
           name: woowtechbot-linux-${{ matrix.arch }}

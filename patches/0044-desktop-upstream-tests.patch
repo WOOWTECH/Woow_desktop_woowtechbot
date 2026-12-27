@@ -56,10 +56,10 @@ index cde62a0d6bbb09c9832aa86aa70d779165b8381c..60ee0e9fb67b9acab817ba4304aca516
    const result = await installer.installApp({ id: L("notes"), name: "Notes", iconPng: PNG });
    assert.deepEqual(result, { ok: true, app: { id: L("notes"), name: "Notes", path: `${dir}/Notes.app`, desktop: false } });
 diff --git a/electron/app-version-preload.node-test.mjs b/electron/app-version-preload.node-test.mjs
-index b649f6c49b1a0a8c20c594d9e8de92df2fb98c78..353d641f0e1c11361512c58ffe835a991d7d101d 100644
+index c903498b4a245ae97a6ac44662d0d9e5910d9885..98505619328269bf3a97d13b3f958c92e5e36936 100644
 --- a/electron/app-version-preload.node-test.mjs
 +++ b/electron/app-version-preload.node-test.mjs
-@@ -28,5 +28,5 @@ test("every page in the window learns this app's own version, and only this comp
+@@ -36,5 +36,5 @@ test("woowtechbot: a desktop edition's own release number reaches every page in
  test("main passes the app's version to the window it opens", () => {
    const start = MAIN.indexOf("additionalArguments: [");
    assert.ok(start >= 0);
@@ -79,6 +79,19 @@ index 700807cc360c72098cc3fe2031190535c5a9a93f..51dea97d45813d84f85b4e4bd0ee181e
  });
  
  test("home places: the session's other Clouds become saved places, one remembered is opened next time, and one the session drops is forgotten", () => {
+diff --git a/electron/companion-account-service.test.mjs b/electron/companion-account-service.test.mjs
+index 7ce2cf73c3eacf90ea1446d75f68e9a6abd6145d..e250954782ad89d37578097483c66b6222cfc7c3 100644
+--- a/electron/companion-account-service.test.mjs
++++ b/electron/companion-account-service.test.mjs
+@@ -1523,7 +1523,7 @@ describe("Companion account on demand", () => {
+ 
+   it("tells a desktop below the minimum version to update", async () => {
+     const message = friendlyCompanionAccountError(new ControlPlaneError("update_required", 426));
+-    expect(message).toBe("This version of MausBot can no longer make secure links. Update MausBot, then try again. Local Wi-Fi and Tailscale pairing still work.");
++    expect(message).toBe("This version of woowtechbot can no longer make secure links. Update woowtechbot, then try again. Local Wi-Fi and Tailscale pairing still work.");
+   });
+ 
+   it("signs a relay-capable computer in without a tunnel when no phone needs one", async () => {
 diff --git a/electron/company-backup-schedule.node-test.mjs b/electron/company-backup-schedule.node-test.mjs
 index 5d4413857ab73b251b4a5180001dee459335a388..23c5edaf191de7fb9560067881929f1c538e5b61 100644
 --- a/electron/company-backup-schedule.node-test.mjs
@@ -199,6 +212,19 @@ index 0d2d3cab4758aafb39a28dba02e899dc22cc4897..2aa5351f3afcabfe3f8aa26aefe9b4ca
 +  assert.deepEqual(pc.sent, []);
 +  assert.equal(pc.saved(), null, "no check-in id and no day are stored");
 +});
+diff --git a/electron/desktop-companion-client.test.mjs b/electron/desktop-companion-client.test.mjs
+index ea9cf6c774fbf90a9ef3c36172cef792d7f558fd..1df00b35e295c689db4fbc9334e95ab64a413129 100644
+--- a/electron/desktop-companion-client.test.mjs
++++ b/electron/desktop-companion-client.test.mjs
+@@ -245,7 +245,7 @@ describe("desktop companion pairing", () => {
+         requestId: "request-https-03",
+         fetchImpl,
+       }),
+-    ).rejects.toThrow("OpenMausBot HTTPS companion address");
++    ).rejects.toThrow("woowtechbot HTTPS companion address");
+     expect(fetchImpl).toHaveBeenCalledTimes(2);
+   });
+ 
 diff --git a/electron/environments.node-test.mjs b/electron/environments.node-test.mjs
 index 6a7468f107d053aa40934d51499fb77a9d5c02d1..063c1b2ffbd11a69ca54932cc363b6afce3844e0 100644
 --- a/electron/environments.node-test.mjs
@@ -416,6 +442,35 @@ index ee212b75c4b396c33d94027684ba3f9bf1271170..6c07183f20484dbf08267137f278dcba
  
  test("security: an address only on its own port, 1024 or higher, never one left to its default", () => {
    const cloud = { cloud: { accountId: "a", origin: "https://x" }, terminal: false };
+diff --git a/electron/managed-composio.test.mjs b/electron/managed-composio.test.mjs
+index 1e2f06b098f4c95f489638ad1a40612b44429ff9..5656900db70ee4f9e33e0bbd690fbab3537903f5 100644
+--- a/electron/managed-composio.test.mjs
++++ b/electron/managed-composio.test.mjs
+@@ -23,10 +23,11 @@ describe("managed Composio desktop registration", () => {
+     expect(managedComposioAccess("", { composioBrokerToken: TOKEN })).toBeNull();
+   });
+ 
+-  it("uses the default service only in a shipped build (the packaged app, a Cloud home's image); an explicit URL wins", () => {
++  // woowtechbot desktop (patch 0040): no default service, a shipped build too; only an explicit OMB_COMPOSIO_BROKER_URL.
++  it("uses no default service, even in a shipped build; an explicit URL wins", () => {
+     expect(DEFAULT_MANAGED_COMPOSIO_BROKER_URL).toMatch(/^https:\/\//);
+-    expect(managedComposioBrokerUrl(undefined, true)).toBe(DEFAULT_MANAGED_COMPOSIO_BROKER_URL);
+-    expect(managedComposioBrokerUrl("  ", true)).toBe(DEFAULT_MANAGED_COMPOSIO_BROKER_URL);
++    expect(managedComposioBrokerUrl(undefined, true)).toBe("");
++    expect(managedComposioBrokerUrl("  ", true)).toBe("");
+     expect(managedComposioBrokerUrl(undefined, false)).toBe("");
+     expect(managedComposioBrokerUrl(" http://127.0.0.1:8787/ ", false)).toBe("http://127.0.0.1:8787");
+     expect(managedComposioBrokerUrl("http://broker.example", true)).toBe("");
+@@ -225,6 +226,8 @@ describe("keeping the desktop app off the managed service", () => {
+ 
+   it("any other value of the switch leaves the service on", () => {
+     vi.stubEnv("OMB_COMPOSIO_BROKER", "on");
+-    expect(managedComposioBrokerUrl(undefined, true)).toBe(DEFAULT_MANAGED_COMPOSIO_BROKER_URL);
++    // woowtechbot desktop: on, but with no default address (patch 0040); an explicit one still works.
++    expect(managedComposioBrokerUrl(undefined, true)).toBe("");
++    expect(managedComposioBrokerUrl("https://broker.example", true)).toBe("https://broker.example");
+   });
+ });
 diff --git a/electron/managed-desktop.node-test.mjs b/electron/managed-desktop.node-test.mjs
 index c5f614916c73e378aaa3c2b0ba4635bc78c50617..8246802b5cabd49ceb664dc18119767905b51345 100644
 --- a/electron/managed-desktop.node-test.mjs
@@ -689,6 +744,37 @@ index b231bfdb196873849f19ada632d29da0e0468c53..bb64e429d912803b8d0fc47a8a0c5228
    let fail;
    const late = harness({ prepare: () => new Promise((_, reject) => { fail = reject; }) });
    late.session.press(); say(late, "hello"); release(late); await flush();
+diff --git a/electron/woowtechbot-edition.node-test.mjs b/electron/woowtechbot-edition.node-test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..874ee34566be10eda49d34cadb5527292373856f
+--- /dev/null
++++ b/electron/woowtechbot-edition.node-test.mjs
+@@ -0,0 +1,25 @@
++// woowtechbot desktop: main passes the edition's own release number to every window it opens, so About and Settings
++// show it (window.ogb.app.edition) on the desktop's own page and on a self-hosted server's page alike.
++import assert from "node:assert/strict";
++import { readFileSync } from "node:fs";
++import test from "node:test";
++
++import { editionRendererArguments } from "./woowtechbot-edition.mjs";
++
++const MAIN = readFileSync(new URL("./main.mjs", import.meta.url), "utf8");
++
++test("a packaged edition passes --omb-edition-version with its own release; a development run passes nothing", () => {
++  const packaged = { getVersion: () => "0.1.8" };
++  Object.defineProperty(packaged, "woowtechbotCoreVersion", { value: "0.1.219" });
++  assert.deepEqual(editionRendererArguments(packaged), ["--omb-edition-version=0.1.8"]);
++  assert.deepEqual(editionRendererArguments({ getVersion: () => "0.1.219" }), []);
++  assert.deepEqual(editionRendererArguments(null), []);
++});
++
++test("every window main gives the app's version also gets the edition's", () => {
++  const appVersion = "`--omb-app-version=${app.woowtechbotCoreVersion ?? app.getVersion()}`";
++  const withEdition = `${appVersion}, ...editionRendererArguments(app)`;
++  const count = (needle) => MAIN.split(needle).length - 1;
++  assert.ok(count(appVersion) >= 3);
++  assert.equal(count(withEdition), count(appVersion));
++});
 diff --git a/src/components/AboutDialog.brand-retry.dom.test.ts b/src/components/AboutDialog.brand-retry.dom.test.ts
 new file mode 100644
 index 0000000000000000000000000000000000000000..1cd9c2320cd0545b39dc0cd6d8971a9f098a8ea9
@@ -790,3 +876,38 @@ index adb4064ab54be1be99d52eb8f89870c756145b27..f381d5934ffaed6e1783d2e8bd3a7c51
    const box = () => host.querySelector<HTMLInputElement>("[data-welcome-usage-data]");
    const privacy = () => saved().filter((patch) => patch.privacy).map((patch) => patch.privacy);
  
+diff --git a/src/components/settings/pages/DevicesPage.dom.test.ts b/src/components/settings/pages/DevicesPage.dom.test.ts
+index c76623eabe4cad43fca391b6a867729a2a874083..3417a653a3638df53fe9ca30200b825455e50acd 100644
+--- a/src/components/settings/pages/DevicesPage.dom.test.ts
++++ b/src/components/settings/pages/DevicesPage.dom.test.ts
+@@ -558,7 +558,8 @@ describe("Add a device, in the page", () => {
+       await click("[data-add-back]");
+       expect($("[data-add-panel]")).toBeNull();
+     }
+-    for (const kind of ["phone", "computer", "server", "cloud"]) {
++    // woowtechbot desktop (patch 0042): no MausBot Cloud card, so no "cloud" kind.
++    for (const kind of ["phone", "computer", "server"]) {
+       await click("[data-add-device]");
+       await click(`[data-add-kind=${kind}]`);
+       expect($("[data-add-panel]")?.getAttribute("data-add-step")).toBe(kind);
+@@ -796,14 +797,14 @@ describe("Add a device, in the page", () => {
+     expect($("[data-add-connected='place:nuc']")?.textContent).toContain("Garage NUC is connected");
+   });
+ 
+-  it("gets a Cloud by closing Settings for the plans, the one place this page hands over to something else", async () => {
++  // woowtechbot desktop (patch 0042): the desktop does not sell MausBot Cloud (no cloudAccount bridge), so Add a device
++  // has no Cloud card and nothing here opens upstream's plans.
++  it("offers no MausBot Cloud card in the woowtechbot desktop", async () => {
+     await render();
+     await click("[data-add-device]");
+-    await click("[data-add-kind=cloud]");
+-    expect(workspaces.add).not.toHaveBeenCalled();
+-    await click("[data-get-cloud]");
+-    expect(dispatch).toHaveBeenCalledWith({ type: "toggleAppSettings", open: false });
+-    expect(workspaces.add).toHaveBeenCalledWith("cloud");
++    expect($("[data-add-kind=phone]")).not.toBeNull();
++    expect($("[data-add-kind=cloud]")).toBeNull();
++    expect(workspaces.add).not.toHaveBeenCalledWith("cloud");
+   });
+ 
+   it("offers a chat-only session no code at all", async () => {

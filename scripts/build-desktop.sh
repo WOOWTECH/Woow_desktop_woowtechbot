@@ -25,8 +25,8 @@ core_version="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[
 want_core="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["upstream_version"])' "$root/core.lock.json")"
 [[ "$core_version" == "$want_core" ]] || { echo "source version $core_version, expected $want_core" >&2; exit 1; }
 export CI="${CI:-1}" OMB_TELEMETRY=0 DO_NOT_TRACK=1 COREPACK_ENABLE_DOWNLOAD_PROMPT=0
-# The web UI's About dialog shows "woowtechbot <this version> (core OpenMausBot <core version>)" (patch 0043).
-export WOOWTECHBOT_DESKTOP_VERSION="$desktop_version"
+# About and Settings show "woowtechbot <this version> (core OpenMausBot <core version>)": the packaged app records both
+# numbers below, and its main passes this version to every window as --omb-edition-version (patch 0043, core 0007).
 pnpm=(corepack pnpm)
 cd "$src"
 

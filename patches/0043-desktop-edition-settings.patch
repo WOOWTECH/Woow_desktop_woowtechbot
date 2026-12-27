@@ -32,7 +32,7 @@ index de81dfdc1b291ada48c8eaa3d46a7f9f7c0f64af..603988fadd79a8fcf399bb0f10d73ef8
  const CUA_ENV = { CUA_DRIVER_RS_TELEMETRY_ENABLED: "false", CUA_DRIVER_RS_UPDATE_CHECK: "false" };
  const execFileAsync = promisify(execFile);
 diff --git a/electron/main.mjs b/electron/main.mjs
-index f1e493f9f120008fe1dad363e4a0d44bbdc10dc0..a0b75d048bd3ffcf283617c54bc6ae03c42c0805 100644
+index f1e493f9f120008fe1dad363e4a0d44bbdc10dc0..eb00dc46ea99aa29c02ea292b0677eec022a588b 100644
 --- a/electron/main.mjs
 +++ b/electron/main.mjs
 @@ -25,7 +25,7 @@ import {
@@ -40,7 +40,7 @@ index f1e493f9f120008fe1dad363e4a0d44bbdc10dc0..a0b75d048bd3ffcf283617c54bc6ae03
  } from "./diagnostics.mjs";
  import { migrateWorkspaceConfigFile, workspaceCredentialEnv } from "./workspace-credentials.mjs";
 -import { evictStartupCacheOnce } from "./startup-cache-eviction.mjs"; import { analyticsSilenced, desktopLaunchAnalytics } from "./launch-analytics.mjs"; import { installDesktopActive } from "./desktop-active.mjs"; import { coreVersion } from "./woowtechbot-edition.mjs";
-+import { evictStartupCacheOnce } from "./startup-cache-eviction.mjs"; import { analyticsSilenced, desktopLaunchAnalytics } from "./launch-analytics.mjs"; import { installDesktopActive } from "./desktop-active.mjs"; import { editionLink, installEdition } from "./woowtechbot-edition.mjs";
++import { evictStartupCacheOnce } from "./startup-cache-eviction.mjs"; import { analyticsSilenced, desktopLaunchAnalytics } from "./launch-analytics.mjs"; import { installDesktopActive } from "./desktop-active.mjs"; import { editionLink, editionRendererArguments, installEdition } from "./woowtechbot-edition.mjs";
  import { activateExistingWindow, releaseSingleInstanceLock } from "./single-instance.mjs";
  import { bootFailureMessage, bootTimeoutFor, listeningSignal, pollServerIdentity, restoreWaitRanOut, SERVER_LISTENING_GRACE_MS } from "./server-boot-probe.mjs"; import { createRestoreStarts, restorePlace } from "./restore-start.mjs"; import { createRestoringPage } from "./restore-page.mjs";
  import { createServerSupervisor } from "./server-supervisor.mjs";
@@ -135,7 +135,7 @@ index f1e493f9f120008fe1dad363e4a0d44bbdc10dc0..a0b75d048bd3ffcf283617c54bc6ae03
    const pagePreferences = { contextIsolation: true, preload: path.join(__dirname, "preload.cjs"),
      additionalArguments: [...desktopCompanionRendererArguments(rendererOrigin(), desktopRemoteAccess),
 -      ...(app.isPackaged && !desktopRemoteAccess ? COMPANY_DESKTOP_ARGS : []), `--omb-app-version=${coreVersion(app)}`, ...(linuxSoftwareRendering ? [SOFTWARE_RENDERING_ARG] : [])] };
-+      ...(app.isPackaged && !desktopRemoteAccess ? COMPANY_DESKTOP_ARGS : []), `--omb-app-version=${app.woowtechbotCoreVersion ?? app.getVersion()}`, ...(linuxSoftwareRendering ? [SOFTWARE_RENDERING_ARG] : [])] };
++      ...(app.isPackaged && !desktopRemoteAccess ? COMPANY_DESKTOP_ARGS : []), `--omb-app-version=${app.woowtechbotCoreVersion ?? app.getVersion()}`, ...editionRendererArguments(app), ...(linuxSoftwareRendering ? [SOFTWARE_RENDERING_ARG] : [])] };
    const win = new BrowserWindow({
      ...restored.bounds,
      minWidth: MIN_BOUNDS.width,
@@ -153,7 +153,7 @@ index f1e493f9f120008fe1dad363e4a0d44bbdc10dc0..a0b75d048bd3ffcf283617c54bc6ae03
  // The rail as the window's own chrome (chrome-rail.mjs): this app's page beside every place's page, the one that lists.
  const placeSwitch = createPlaceSwitch({ changed: () => { talk.placeChanged(); railChanged(); }, stop: () => { talk.stopRoomSpeech(); homeWindow.stopOpening(); }, kept: () => homePlaces.remembered(), pageSettled: () => { const page = placePage(); if (page?.isLoadingMainFrame()) return new Promise(done => { page.once("did-stop-loading", done); page.once("destroyed", done); }); } }); const openPlace = (id, stale) => workspaceMenuAction(async () => { const joined = id === LOCAL_ID ? restoreStarts.join(restoreStarts.computerDir()) : null; if (id === LOCAL_ID) await cleanWorkspace.settled(); if (joined && !(await joined) && !stale()) throw new Error(restoreStarts.failureText(restoreStarts.computerDir()) ?? nativeT("native.dialog.switchEnv.body")); if (!stale()) await switchEnvironment(id, stale); }); const chromeRail = createChromeRail({ createView: options => new WebContentsView(options), preload: path.join(__dirname, "preload.cjs"), log: slog, prefs: () => desktopPrefs, changed: () => rail.changed(), openComputer: (page) => openComputerSettings({ window: () => mainWindow, onLocal: (win) => senderIsLocal({ sender: pageOf(win) }), showLocal: () => placeSwitch.ask(LOCAL_ID, stale => { localProfiles.cancel(); return openPlace(LOCAL_ID, stale); }) }, page),
 -  args: () => [...desktopCompanionRendererArguments(rendererOrigin(), desktopRemoteAccess), ...(app.isPackaged && !desktopRemoteAccess ? COMPANY_DESKTOP_ARGS : []), `--omb-app-version=${coreVersion(app)}`],
-+  args: () => [...desktopCompanionRendererArguments(rendererOrigin(), desktopRemoteAccess), ...(app.isPackaged && !desktopRemoteAccess ? COMPANY_DESKTOP_ARGS : []), `--omb-app-version=${app.woowtechbotCoreVersion ?? app.getVersion()}`],
++  args: () => [...desktopCompanionRendererArguments(rendererOrigin(), desktopRemoteAccess), ...(app.isPackaged && !desktopRemoteAccess ? COMPANY_DESKTOP_ARGS : []), `--omb-app-version=${app.woowtechbotCoreVersion ?? app.getVersion()}`, ...editionRendererArguments(app)],
    url: () => `${rendererOrigin()}${CHROME_RAIL_PATH}`, wanted: () => !desktopRemoteAccess && (serverReady || placeSwitch.target() !== null) && railList().length > 0 && !placesTogether.railCovered(), several: () => railList().length > 1 });
  chromeRail.install(ipcMain); installSettingsPlaceMenu({ ipcMain, guard: workspaceOnly, places: railList, popup: (items, choose) => new Promise(done => Menu.buildFromTemplate(items.map(item => ({ label: item.label, type: "checkbox", checked: item.checked, click: () => choose(item.id) }))).popup({ window: mainWindow, callback: done })), open: id => placeSwitch.ask(id, stale => { if (id === LOCAL_ID) localProfiles.cancel(); return openPlace(id, stale); }), shows: id => Boolean(placePage()) && (placePageIsLocal() ? id === LOCAL_ID : environmentsState.activeId === id), send: page => placePage()?.send("app:open-settings", page) });
  function railChanged() { chromeRail.refresh(); rail.changed(); }
@@ -170,7 +170,7 @@ index f1e493f9f120008fe1dad363e4a0d44bbdc10dc0..a0b75d048bd3ffcf283617c54bc6ae03
 -  appVersion: coreVersion(app), onChange: () => { railChanged(); if (placePageIsLocal()) placePage().send("environments:status-changed"); } });
 -installServerStatus({ ipcMain, guard: localWorkspaceOnly, status: savedServerStatus, app, powerMonitor, online: () => net.isOnline() }); installUpdateAll({ ipcMain, guard: localWorkspaceOnly, servers: savedServerStatus.saved, fetch: (...args) => session.defaultSession.fetch(...args), send: (channel, view) => { if (placePageIsLocal()) placePage().send(channel, view); } }); const sshServers = setUpServerInstall({ ipcMain, guard: localWorkspaceOnly, send: (channel, view) => { if (placePageIsLocal()) placePage().send(channel, view); }, userData: app.getPath("userData"), state: () => environmentsState, persist: persistEnvironments, withSsh: environmentsModule.withSsh, forget: (id) => forgetEnvironment(id, false, true), sessionFetch: (...args) => session.defaultSession.fetch(...args), version: coreVersion(app), ports: () => [SERVER_PORT, SERVER_PORT + 1], ownEnvironmentId, tunnelsChanged: (view) => { try { placesTogether.reconcile(); } catch {} botLink?.tunnels(view); }, recheck: (id) => savedServerStatus.recheck(id), switchTo: (id) => workspaceMenuAction(() => switchEnvironment(id)), dialog, parent: () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow : null), showingLocal: () => placeShown() === "computer", t: nativeT, log: slog }); const appInstaller = createDesktopAppInstaller({ app, shell, nativeImage, env: process.env, platform: process.platform, log: slog }); installAppInstall({ ipcMain, guard: localWorkspaceOnly, installer: appInstaller }); installLocalAppWindows({ ipcMain, guard: localOrHome, BrowserWindow, senderOrigin: (event) => { try { return new URL(event.senderFrame.url).origin; } catch { return null; } }, webPreferences: () => ({ contextIsolation: true, preload: path.join(__dirname, "preload.cjs"), additionalArguments: [...desktopCompanionRendererArguments(rendererOrigin(), desktopRemoteAccess), ...(app.isPackaged && !desktopRemoteAccess ? COMPANY_DESKTOP_ARGS : []), `--omb-app-version=${coreVersion(app)}`, ...(linuxSoftwareRendering ? [SOFTWARE_RENDERING_ARG] : [])] }), openChat: queueChatLink, openExternal: (url) => shell.openExternal(externalLinkUrl(url)), sizes: createAppWindowSizes({ file: () => path.join(app.getPath("userData"), "app-windows.json"), log: slog }), workAreas: () => screen.getAllDisplays().map((display) => display.workArea), icon: APP_ICON, background: () => windowBackground(nativeTheme.shouldUseDarkColors), log: slog, launches: appLaunches, ready: () => app.isReady() && serverReady, launchOrigin: () => rendererOrigin(), windowDetails: (id) => appInstaller.windowDetails(id) }); for (const signal of ["resume", "unlock-screen"]) powerMonitor.on(signal, () => cloudAccount?.freshen()); // a woken computer reads its MausBot Cloud sign-in at once
 +  appVersion: (app.woowtechbotCoreVersion ?? app.getVersion()), onChange: () => { railChanged(); if (placePageIsLocal()) placePage().send("environments:status-changed"); } });
-+installServerStatus({ ipcMain, guard: localWorkspaceOnly, status: savedServerStatus, app, powerMonitor, online: () => net.isOnline() }); installUpdateAll({ ipcMain, guard: localWorkspaceOnly, servers: savedServerStatus.saved, fetch: (...args) => session.defaultSession.fetch(...args), send: (channel, view) => { if (placePageIsLocal()) placePage().send(channel, view); } }); const sshServers = setUpServerInstall({ ipcMain, guard: localWorkspaceOnly, send: (channel, view) => { if (placePageIsLocal()) placePage().send(channel, view); }, userData: app.getPath("userData"), state: () => environmentsState, persist: persistEnvironments, withSsh: environmentsModule.withSsh, forget: (id) => forgetEnvironment(id, false, true), sessionFetch: (...args) => session.defaultSession.fetch(...args), version: (app.woowtechbotCoreVersion ?? app.getVersion()), ports: () => [SERVER_PORT, SERVER_PORT + 1], ownEnvironmentId, tunnelsChanged: (view) => { try { placesTogether.reconcile(); } catch {} botLink?.tunnels(view); }, recheck: (id) => savedServerStatus.recheck(id), switchTo: (id) => workspaceMenuAction(() => switchEnvironment(id)), dialog, parent: () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow : null), showingLocal: () => placeShown() === "computer", t: nativeT, log: slog }); const appInstaller = createDesktopAppInstaller({ app, shell, nativeImage, env: process.env, platform: process.platform, log: slog }); installAppInstall({ ipcMain, guard: localWorkspaceOnly, installer: appInstaller }); installLocalAppWindows({ ipcMain, guard: localOrHome, BrowserWindow, senderOrigin: (event) => { try { return new URL(event.senderFrame.url).origin; } catch { return null; } }, webPreferences: () => ({ contextIsolation: true, preload: path.join(__dirname, "preload.cjs"), additionalArguments: [...desktopCompanionRendererArguments(rendererOrigin(), desktopRemoteAccess), ...(app.isPackaged && !desktopRemoteAccess ? COMPANY_DESKTOP_ARGS : []), `--omb-app-version=${app.woowtechbotCoreVersion ?? app.getVersion()}`, ...(linuxSoftwareRendering ? [SOFTWARE_RENDERING_ARG] : [])] }), openChat: queueChatLink, openExternal: (url) => shell.openExternal(externalLinkUrl(url)), sizes: createAppWindowSizes({ file: () => path.join(app.getPath("userData"), "app-windows.json"), log: slog }), workAreas: () => screen.getAllDisplays().map((display) => display.workArea), icon: APP_ICON, background: () => windowBackground(nativeTheme.shouldUseDarkColors), log: slog, launches: appLaunches, ready: () => app.isReady() && serverReady, launchOrigin: () => rendererOrigin(), windowDetails: (id) => appInstaller.windowDetails(id) }); for (const signal of ["resume", "unlock-screen"]) powerMonitor.on(signal, () => cloudAccount?.freshen()); // a woken computer reads its MausBot Cloud sign-in at once
++installServerStatus({ ipcMain, guard: localWorkspaceOnly, status: savedServerStatus, app, powerMonitor, online: () => net.isOnline() }); installUpdateAll({ ipcMain, guard: localWorkspaceOnly, servers: savedServerStatus.saved, fetch: (...args) => session.defaultSession.fetch(...args), send: (channel, view) => { if (placePageIsLocal()) placePage().send(channel, view); } }); const sshServers = setUpServerInstall({ ipcMain, guard: localWorkspaceOnly, send: (channel, view) => { if (placePageIsLocal()) placePage().send(channel, view); }, userData: app.getPath("userData"), state: () => environmentsState, persist: persistEnvironments, withSsh: environmentsModule.withSsh, forget: (id) => forgetEnvironment(id, false, true), sessionFetch: (...args) => session.defaultSession.fetch(...args), version: (app.woowtechbotCoreVersion ?? app.getVersion()), ports: () => [SERVER_PORT, SERVER_PORT + 1], ownEnvironmentId, tunnelsChanged: (view) => { try { placesTogether.reconcile(); } catch {} botLink?.tunnels(view); }, recheck: (id) => savedServerStatus.recheck(id), switchTo: (id) => workspaceMenuAction(() => switchEnvironment(id)), dialog, parent: () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow : null), showingLocal: () => placeShown() === "computer", t: nativeT, log: slog }); const appInstaller = createDesktopAppInstaller({ app, shell, nativeImage, env: process.env, platform: process.platform, log: slog }); installAppInstall({ ipcMain, guard: localWorkspaceOnly, installer: appInstaller }); installLocalAppWindows({ ipcMain, guard: localOrHome, BrowserWindow, senderOrigin: (event) => { try { return new URL(event.senderFrame.url).origin; } catch { return null; } }, webPreferences: () => ({ contextIsolation: true, preload: path.join(__dirname, "preload.cjs"), additionalArguments: [...desktopCompanionRendererArguments(rendererOrigin(), desktopRemoteAccess), ...(app.isPackaged && !desktopRemoteAccess ? COMPANY_DESKTOP_ARGS : []), `--omb-app-version=${app.woowtechbotCoreVersion ?? app.getVersion()}`, ...editionRendererArguments(app), ...(linuxSoftwareRendering ? [SOFTWARE_RENDERING_ARG] : [])] }), openChat: queueChatLink, openExternal: (url) => shell.openExternal(externalLinkUrl(url)), sizes: createAppWindowSizes({ file: () => path.join(app.getPath("userData"), "app-windows.json"), log: slog }), workAreas: () => screen.getAllDisplays().map((display) => display.workArea), icon: APP_ICON, background: () => windowBackground(nativeTheme.shouldUseDarkColors), log: slog, launches: appLaunches, ready: () => app.isReady() && serverReady, launchOrigin: () => rendererOrigin(), windowDetails: (id) => appInstaller.windowDetails(id) }); for (const signal of ["resume", "unlock-screen"]) powerMonitor.on(signal, () => cloudAccount?.freshen()); // a woken computer reads its MausBot Cloud sign-in at once
  
  // A cloud page may open the native chooser, never choose a destination or edit the saved list.
  // Once My Cloud is home the switcher lists only whole places, and shows only when there is more than My Cloud.
@@ -215,10 +215,10 @@ index 055c8c8e15b4ca7fef6edefc4d083733d333e533..c787b41097d292c150d1421cd3fb3d12
  /** Where the same Worker and database answered before mcp.mausbot.com, and still answer for desktops released then. */
  const EARLIER_MANAGED_COMPOSIO_BROKER_URLS = ["https://openmausbot-composio.milindsoni201.workers.dev"];
 diff --git a/electron/woowtechbot-edition.mjs b/electron/woowtechbot-edition.mjs
-index be67015d685c2e1f127075fd6dffcace93076a1a..ea9e21b9fd51169ba44299b401030f6c223e6c05 100644
+index be67015d685c2e1f127075fd6dffcace93076a1a..81f36e8c282db147ede93291a99f899d1053d55b 100644
 --- a/electron/woowtechbot-edition.mjs
 +++ b/electron/woowtechbot-edition.mjs
-@@ -1,17 +1,43 @@
+@@ -1,17 +1,45 @@
 -// woowtechbot desktop edition. The app carries two version numbers:
 +// woowtechbot desktop edition: what this app does differently from the OpenMausBot desktop app it is built from.
 +//
@@ -231,6 +231,8 @@ index be67015d685c2e1f127075fd6dffcace93076a1a..ea9e21b9fd51169ba44299b401030f6c
 -//                     records it in the packaged package.json as `woowtechbotCoreVersion`.
 +//                     records it in the packaged package.json as `woowtechbotCoreVersion`; installEdition() puts it on
 +//                     `app.woowtechbotCoreVersion`, which main reads as `app.woowtechbotCoreVersion ?? app.getVersion()`.
++//                     Main also passes the edition's number to its windows (editionRendererArguments) for About and
++//                     Settings.
  // A build without that record (a development run, or a package built without the edition's version) has one number.
 +//
 +// The bundled server's settings (set in this process's environment, which every server it starts inherits):
@@ -267,7 +269,7 @@ index be67015d685c2e1f127075fd6dffcace93076a1a..ea9e21b9fd51169ba44299b401030f6c
    if (recorded === undefined) {
      recorded = null;
      try {
-@@ -19,5 +45,28 @@ export function coreVersion(app) {
+@@ -19,5 +47,35 @@ export function coreVersion(app) {
        if (typeof value === "string" && SEMVER.test(value)) recorded = value;
      } catch {}
    }
@@ -278,6 +280,13 @@ index be67015d685c2e1f127075fd6dffcace93076a1a..ea9e21b9fd51169ba44299b401030f6c
 +/** The OpenMausBot release inside this app. */
 +export function coreVersion(app) {
 +  return app?.woowtechbotCoreVersion ?? recordedCoreVersion() ?? app.getVersion();
++}
++
++/** The window argument that names this edition's own release (app.getVersion(), for example 0.1.8) for the page's
++ * preload (window.ogb.app.edition), so About and Settings show it on every page the window shows, a self-hosted server's
++ * too. Only a packaged edition, which records its core version, passes it: a development run has one number. */
++export function editionRendererArguments(app) {
++  return app?.woowtechbotCoreVersion ? [`--omb-edition-version=${app.getVersion()}`] : [];
 +}
 +
 +/** A woowtechbot://… link as the openmausbot://… link the app reads; anything else unchanged. */
@@ -298,7 +307,7 @@ index be67015d685c2e1f127075fd6dffcace93076a1a..ea9e21b9fd51169ba44299b401030f6c
 +  for (let i = 0; i < argv.length; i += 1) argv[i] = editionLink(argv[i]);
  }
 diff --git a/src/components/AboutDialog.tsx b/src/components/AboutDialog.tsx
-index 4e57ff7df5cd212941436de42179fcffcedd6515..2259e9f14ce3f1543f5e9cfc0e294af245e10dee 100644
+index f24609b9cb13b2bd64934c0e55d3167abe8d512c..f291133cbe190860fd45126bac0cbeadf32ec9b8 100644
 --- a/src/components/AboutDialog.tsx
 +++ b/src/components/AboutDialog.tsx
 @@ -1,4 +1,4 @@
@@ -307,34 +316,16 @@ index 4e57ff7df5cd212941436de42179fcffcedd6515..2259e9f14ce3f1543f5e9cfc0e294af2
  
  import {
    APP_NAME,
-@@ -9,8 +9,8 @@ import {
+@@ -10,7 +10,7 @@ import {
    openExternalLink,
    platformLabel,
  } from "@/lib/app-links";
 -import { productLinks, productName } from "@/lib/brand";
--import { t } from "@/lib/i18n";
 +import { bootstrapBrand, productLinks, productName } from "@/lib/brand";
-+import { activeLocale, t } from "@/lib/i18n";
+ import { activeLocale, t } from "@/lib/i18n";
  import { useOtherServerName } from "@/lib/other-server";
  
- /** The app's own version first; `server` (useOtherServerName: set only when the app's window shows another server) adds a
-@@ -26,9 +26,33 @@ export function aboutVersionLines({ app, bundle, platform, server }: {
-   return server ? [line(app.version), t("about.connectedTo", { name: server, version: bundle })] : [line(app.version)];
- }
- 
-+/** woowtechbot desktop: the edition's release number, set at build time; "" in a build without it. */
-+export function desktopEditionVersion(): string {
-+  return typeof __WOOWTECHBOT_DESKTOP_VERSION__ === "string" ? __WOOWTECHBOT_DESKTOP_VERSION__ : "";
-+}
-+
-+/** woowtechbot desktop: "woowtechbot 0.1.8（核心 OpenMausBot 0.1.219）" in Chinese, "woowtechbot 0.1.8 (core OpenMausBot
-+ * 0.1.219)" otherwise: the edition's own release with the OpenMausBot release inside it. Null outside this desktop app
-+ * (a browser, another server's page) or in a build without the edition's number. */
-+export function editionVersionLine({ edition, core, product, locale }: { edition: string; core: string | null | undefined; product: string; locale: string }): string | null {
-+  if (!edition || !core) return null;
-+  return locale.startsWith("zh") ? `${product} ${edition}（核心 ${APP_NAME} ${core}）` : `${product} ${edition} (core ${APP_NAME} ${core})`;
-+}
-+
+@@ -40,6 +40,17 @@ export function editionVersionLine({ edition, core, product, locale }: { edition
  export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
    const closeRef = useRef<HTMLButtonElement>(null);
    const server = useOtherServerName(open);
@@ -352,40 +343,6 @@ index 4e57ff7df5cd212941436de42179fcffcedd6515..2259e9f14ce3f1543f5e9cfc0e294af2
  
    useEffect(() => {
      if (!open) return;
-@@ -46,7 +70,10 @@ export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => v
-   if (!open) return null;
- 
-   const { releases, feedback } = productLinks();
--  const [version, connected] = aboutVersionLines({ app: window.ogb?.app, bundle: appVersion(), platform: platformLabel(window.ogb?.platform), server });
-+  const [coreLine, connected] = aboutVersionLines({ app: window.ogb?.app, bundle: appVersion(), platform: platformLabel(window.ogb?.platform), server });
-+  const edition = editionVersionLine({ edition: desktopEditionVersion(), core: window.ogb?.app?.version, product: productName(), locale: activeLocale() });
-+  const platform = platformLabel(window.ogb?.platform);
-+  const version = edition ? `${edition}${platform ? ` · ${platform}` : ""}` : coreLine;
- 
-   return (
-     <div
-diff --git a/src/components/UpdateIndicator.tsx b/src/components/UpdateIndicator.tsx
-index a6b04eae1f2cab1ea4f733b57249fa288805c4cd..3d5ea51e9ae62e9b5cc4fad4f01125fda1faa578 100644
---- a/src/components/UpdateIndicator.tsx
-+++ b/src/components/UpdateIndicator.tsx
-@@ -4,7 +4,7 @@ import { ArrowDown, ArrowDownToLine, Loader2, PackageOpen, RefreshCw, X } from "
- 
- import { updaterMessage, useUpdaterState, type UpdaterState } from "@/lib/updater";
- import { releaseHighlights } from "@/lib/release-highlights";
--import { desktopAppVersion, openExternalLink } from "@/lib/app-links";
-+import { desktopAppVersionLabel, openExternalLink } from "@/lib/app-links";
- import { productLinks, productName } from "../lib/brand";
- import { BOT_BUTTON, botButtonStyle } from "@/lib/bot-button";
- import { cn } from "@/lib/cn";
-@@ -234,7 +234,7 @@ export function UpdateCard({
-               {t("update.card.title")}
-             </h2>
-             <p className="text-[13px] leading-5 text-ink-secondary">
--              {[state.version ? `${productName()} ${state.version}` : productName(), t("update.card.current", { version: desktopAppVersion() })].join(" · ")}
-+              {[state.version ? `${productName()} ${state.version}` : productName(), t("update.card.current", { version: desktopAppVersionLabel() })].join(" · ")}
-             </p>
-           </div>
-         </div>
 diff --git a/src/components/onboarding/WelcomeFlow.tsx b/src/components/onboarding/WelcomeFlow.tsx
 index 28590ceb62a816816fe3fb0713602fb1e6022877..8fbab743fda2061826877b837fff20acb897d4ac 100644
 --- a/src/components/onboarding/WelcomeFlow.tsx
@@ -427,116 +384,3 @@ index 28590ceb62a816816fe3fb0713602fb1e6022877..8fbab743fda2061826877b837fff20ac
      </div>
    );
  }
-diff --git a/src/components/settings/SettingsNav.tsx b/src/components/settings/SettingsNav.tsx
-index 89288521e29038eb4a37c4fbf6502ed6c89a8c8a..a3da0ec87c12aaaa8cfd05a0baaa3cc7265faae0 100644
---- a/src/components/settings/SettingsNav.tsx
-+++ b/src/components/settings/SettingsNav.tsx
-@@ -24,7 +24,7 @@ import { useUpdaterState } from "@/lib/updater";
- import { imeComposing } from "@/lib/send-key";
- import { isMacPlatform } from "@/lib/keyboard-shortcuts";
- import { keySection, type KeyEntry } from "../keys/key-catalog";
--import { HELP_CENTER_URL, desktopAppVersion } from "@/lib/app-links";
-+import { HELP_CENTER_URL, desktopAppVersionLabel } from "@/lib/app-links";
- import { preloadSettingsPage } from "./pages/SettingsPageBody";
- 
- export const NAV_ITEM = "relative flex h-8 touch:h-10 w-full shrink-0 cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-start text-[13px] leading-5 text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
-@@ -79,8 +79,8 @@ export function usePlaceSubLine(place: SettingsPlace): string {
- export function useAppSubLine(desktop: boolean): string {
-   const update = useUpdaterState();
-   if (!desktop) return t("settings.scope.browser");
--  if (update?.status === "downloaded") return t("settings.app.updateReadyLine", { version: desktopAppVersion() });
--  return t("settings.app.upToDateLine", { version: desktopAppVersion() });
-+  if (update?.status === "downloaded") return t("settings.app.updateReadyLine", { version: desktopAppVersionLabel() });
-+  return t("settings.app.upToDateLine", { version: desktopAppVersionLabel() });
- }
- 
- type Naming = Pick<SettingsContext, "desktop" | "teamLayout">;
-diff --git a/src/components/settings/SettingsPageHeader.tsx b/src/components/settings/SettingsPageHeader.tsx
-index 8ec5a86722753e3e4312bc6e91beef1495d64dae..1903c26d7148daa685a5078fc2b405b382507fa0 100644
---- a/src/components/settings/SettingsPageHeader.tsx
-+++ b/src/components/settings/SettingsPageHeader.tsx
-@@ -3,7 +3,7 @@ import { ChevronLeft } from "lucide-react";
- import { cn } from "@/lib/cn";
- import { t } from "@/lib/i18n";
- import { productName } from "@/lib/brand";
--import { desktopAppVersion } from "@/lib/app-links";
-+import { desktopAppVersionLabel } from "@/lib/app-links";
- import { versionLine, type SettingsPlace } from "./settings-context";
- import type { SettingsContext, SettingsPage } from "./settings-index";
- import type { SettingsSub } from "./settings-shell";
-@@ -29,7 +29,7 @@ function everyPlace(ctx: SettingsContext): ReactNode {
- }
- 
- export function overviewStatus(place: SettingsPlace): string {
--  if (place.kind === "computer") return `${versionLine(desktopAppVersion())} · ${t("settings.overview.updatesWithApp")}`;
-+  if (place.kind === "computer") return `${versionLine(desktopAppVersionLabel())} · ${t("settings.overview.updatesWithApp")}`;
-   return `${place.kind === "server" ? t("settings.place.running") : t("settings.place.alwaysOn")} · ${versionLine()}`;
- }
- 
-diff --git a/src/components/settings/pages/AppPages.tsx b/src/components/settings/pages/AppPages.tsx
-index a160a697a61f0285dbad5fd77dc540eb47c677a8..f86dfa01cb92e15b0597d7a1c81064a87264132f 100644
---- a/src/components/settings/pages/AppPages.tsx
-+++ b/src/components/settings/pages/AppPages.tsx
-@@ -2,7 +2,7 @@ import { useState } from "react";
- import { Plus } from "lucide-react";
- import { productLinks, productName } from "@/lib/brand";
- import { setAdvancedMode } from "@/lib/interface-mode";
--import { HELP_CENTER_URL, desktopAppVersion, openExternalLink } from "@/lib/app-links";
-+import { HELP_CENTER_URL, desktopAppVersionLabel, openExternalLink } from "@/lib/app-links";
- import { t } from "@/lib/i18n";
- import { useStoreDispatch } from "@/state/store-select";
- import { AboutDialog } from "../../AboutDialog";
-@@ -47,7 +47,7 @@ export function AppPage() {
-   const desk = ctx.desktop && !ctx.client;
-   const { feedback } = productLinks();
-   const computer = useSwitchToComputer();
--  const appVersionLine = versionLine(desktopAppVersion());
-+  const appVersionLine = versionLine(desktopAppVersionLabel());
-   return <>
-     {ctx.desktop && (
-       <SettingsGroup label={t("settings.updates.title")} block="updates">
-diff --git a/src/lib/app-links.ts b/src/lib/app-links.ts
-index 69b286cd871eef829235bb273d5b509e31524dc0..bbc60b34280d3f674e19ca2cbe832cc159849fe3 100644
---- a/src/lib/app-links.ts
-+++ b/src/lib/app-links.ts
-@@ -46,6 +46,14 @@ export function desktopAppVersion(): string {
-   return (typeof window !== "undefined" && window.ogb?.app?.version) || appVersion();
- }
- 
-+/** woowtechbot desktop: the app version people see in Settings and the update card. In the desktop app that is this
-+ * edition's release, the number on its installers, Releases and updates; desktopAppVersion() stays the OpenMausBot
-+ * core's, which the app compares with servers and release notes (patch 0043). */
-+export function desktopAppVersionLabel(): string {
-+  const edition = typeof __WOOWTECHBOT_DESKTOP_VERSION__ === "string" ? __WOOWTECHBOT_DESKTOP_VERSION__ : "";
-+  return edition && typeof window !== "undefined" && window.ogb?.app?.version ? edition : desktopAppVersion();
-+}
-+
- const PLATFORM_NAMES: Record<string, string> = {
-   darwin: "macOS",
-   win32: "Windows",
-diff --git a/src/types/ogb.d.ts b/src/types/ogb.d.ts
-index 188da49a102f080b905fea155c71e5de24851f7a..e4ef710f02bc0d4a2eb33113b91353aa8a1af871 100644
---- a/src/types/ogb.d.ts
-+++ b/src/types/ogb.d.ts
-@@ -21,6 +21,8 @@ declare global {
-   }
- /** The package.json version, inlined by Vite's define at build time. */
- const __APP_VERSION__: string;
-+/** woowtechbot desktop: the edition's own release number (WOOWTECHBOT_DESKTOP_VERSION at build time), "" when not set. */
-+const __WOOWTECHBOT_DESKTOP_VERSION__: string;
- 
-   type DesktopSharedFolder = import("../../electron/computer-sharing.mjs").SharedFolder;
-   type DesktopComputerSharing = import("../../electron/computer-sharing.mjs").SharingState;
-diff --git a/vite.config.ts b/vite.config.ts
-index 4befe9f531401ecce4de36b7da5242f172344fb5..6f424ba89e6391c9a3e9571fa3f71e9d14632975 100644
---- a/vite.config.ts
-+++ b/vite.config.ts
-@@ -73,6 +73,8 @@ export default defineConfig({
-   },
-   define: {
-     __APP_VERSION__: JSON.stringify(version),
-+    // woowtechbot desktop: the edition's own release number, which the About dialog shows beside the core version.
-+    __WOOWTECHBOT_DESKTOP_VERSION__: JSON.stringify(/^\d+\.\d+\.\d+$/.test(process.env.WOOWTECHBOT_DESKTOP_VERSION ?? "") ? process.env.WOOWTECHBOT_DESKTOP_VERSION : ""),
-   },
-   test: {
-     environment: "node",
