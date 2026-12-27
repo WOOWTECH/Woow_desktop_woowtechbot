@@ -77,7 +77,7 @@ woowtechbot 有四種形式，介面、繁體中文翻譯與功能來自同一�
 | `raw.githubusercontent.com`（`milind-soni/openmausbot-teams`） | 上游的團隊範本庫與範本圖片 | 你打開「團隊範本」瀏覽或匯入時 |
 | `<頁面代碼>.mausbot.page` | 上游代管的機器人發布頁面 | 你打開別人分享的這類頁面連結時 |
 
-其他對外連線：`github.com`（本儲存庫的 Releases，自動更新）；Electron 從 Google 下載拼字檢查字典（`redirector.gvt1.com`）；連接器與應用程式的網站圖示透過 Google 的圖示服務載入（`www.google.com`、`*.gstatic.com`）；以及你自己設定的 AI 服務與連接器。這個版本不會連到上游的伺服器版本通道、模型清單、使用統計（PostHog）、付費雲端或代管的連接器服務。
+其他對外連線：`github.com`（本儲存庫的 Releases，自動更新）；Electron／Chromium 內建功能會連 Google 的服務：拼字檢查字典（`redirector.gvt1.com`、`*.gvt1.com`）、元件與擴充功能更新（`update.googleapis.com`、`clients2.google.com`、`clients2.googleusercontent.com`）、`clientservices.googleapis.com`、`accounts.google.com`，網站圖示則透過 Google 的圖示服務載入（`www.google.com`、`*.gstatic.com`），這些在 CI 的全新啟動裡都看得到；以及你自己設定的 AI 服務與連接器。這個版本不會連到上游的伺服器版本通道、模型清單、使用統計（PostHog）、付費雲端或代管的連接器服務。
 
 已知限制：
 
