@@ -85,7 +85,14 @@ try {
   report.openedProfileMenu = await click(findJs("button", ["你", "You"]));
   await sleep(1200);
   report.openedSettings = await click(findJs("[role=menuitem],[role=menu] button", ["設定", "Settings"], true));
-  await waitFor(`!!document.querySelector("[data-settings-page=app]")`, 15);
+  if (!(await waitFor(`!!document.querySelector("[data-settings-page=app]")`, 15))) {
+    // The Mac window has no account button in the sidebar; Settings is the gear in its frame bar.
+    await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+    await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+    report.openedSettings = await click(`document.querySelector("[data-frame-settings]")`);
+    report.settingsVia = "frame bar gear";
+    await waitFor(`!!document.querySelector("[data-settings-page=app]")`, 15);
+  } else report.settingsVia = "account menu";
   report.screens.settings = await ev(`({ scope: [...document.querySelectorAll("[data-settings-scope]")].map((x) => x.textContent.trim()),
     app: document.querySelector("[data-settings-page=app]")?.textContent.trim() || null, text: (${dialog})?.innerText.slice(0, 3000) || null })`);
   await shot("settings");
