@@ -22,7 +22,9 @@ jobs:
   checks:
     name: Privacy and source checks
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # Fetching the pinned upstream source from GitHub normally takes under a minute but has taken 13.5 minutes, so the
+    # job has room for a slow fetch.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -100,6 +102,8 @@ jobs:
         run: >-
           corepack pnpm exec vitest run --maxWorkers=2 --reporter=default --reporter=json
           --outputFile.json="$RUNNER_TEMP/scripts-vitest.json" scripts/*.test.mjs
+      # The counts are exact: a test added to or removed from linux-after-install.test.mjs (upstream or by a patch) must
+      # update them here, so a test cannot disappear or be skipped without this step failing.
       - name: The deb install hook tests ran and passed for both architectures (none skipped)
         run: |
           python3 - "$RUNNER_TEMP/scripts-vitest.json" <<'PY'
@@ -107,16 +111,19 @@ jobs:
           report = json.load(open(sys.argv[1]))
           hook = [a for f in report["testResults"] if f["name"].endswith("/scripts/linux-after-install.test.mjs")
                   for a in f["assertionResults"]]
-          need = {"Linux x64 install hook": 2, "Linux arm64 install hook": 2, "Linux DEB upgrade hook": 25}
+          want = {"Linux DEB sandbox policy": 2, "Linux x64 install hook": 2, "Linux arm64 install hook": 2,
+                  "Linux DEB upgrade hook": 32}
           bad = [f"{a['ancestorTitles']} {a['title']}: {a['status']}" for a in hook if a["status"] != "passed"]
-          for group, least in need.items():
+          for group, count in want.items():
               ran = sum(1 for a in hook if group in a["ancestorTitles"] and a["status"] == "passed")
               print(f"{group}: {ran} passed")
-              if ran < least:
-                  bad.append(f"{group}: only {ran} passed, expected at least {least}")
+              if ran != count:
+                  bad.append(f"{group}: {ran} passed, expected exactly {count}")
+          if len(hook) != sum(want.values()):
+              bad.append(f"{len(hook)} deb install hook tests in the report, expected exactly {sum(want.values())}")
           if bad:
               sys.exit("\n".join(bad))
-          print(f"ok: {len(hook)} deb install hook tests passed")
+          print(f"ok: all {len(hook)} deb install hook tests passed")
           PY
 
   linux:
