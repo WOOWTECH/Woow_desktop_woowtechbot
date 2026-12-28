@@ -8,8 +8,9 @@
     "0043-desktop-edition-settings.patch": "396861b02c25fb14f71ee702bf55c8bab94cfc21a0e173f3eeb58534de2c1e34",
     "0044-desktop-upstream-tests.patch": "9a7318eb94e602ed0aeabe0ffebb377dc9d8757db38f30cb1f374e1bc1fd0aa7",
     "0045-desktop-account-probe-on-demand.patch": "046e071a3a9002c4582c7f0a2905daa77f1ac1ed96274a9562b1f7766b229a65",
-    "0046-desktop-arm64-deb-browser.patch": "9bc87c6778fe6341d2f3fa98860a42563b552121a85b0e7833dd3c7fd833409e"
+    "0046-desktop-arm64-deb-browser.patch": "9bc87c6778fe6341d2f3fa98860a42563b552121a85b0e7833dd3c7fd833409e",
+    "0047-desktop-linux-hook-tests.patch": "b08ac40a6b6205d69ed573977148749fed76317f69db3f5fd1b5fefa98660412"
   },
-  "desktop_tree": "5936b6719fd15f39a7bd4cb2eb3831e83f733855",
+  "desktop_tree": "0147782f5d58c17713e632060c97aad41f3f521b",
   "notes": "desktop_tree is the Git tree of the upstream release without enterprise/ after every patch in patches/series; scripts/prepare-source.sh checks it."
 }

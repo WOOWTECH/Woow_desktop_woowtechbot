@@ -29,10 +29,10 @@ woowtechbot 是以開源專案 [OpenMausBot](https://github.com/milind-soni/Open
 **deb（建議）**
 
 ```sh
-sudo apt install ./woowtechbot-<版本>-amd64.deb
+sudo apt install ./woowtechbot-<版本>-amd64.deb    # arm64 電腦用 ./woowtechbot-<版本>-arm64.deb
 ```
 
-用 `apt install`（不要用 `dpkg -i`）才會一併安裝相依套件。安裝後從應用程式選單開啟 **woowtechbot**，或在終端機執行 `woowtechbot`。移除：`sudo apt remove woowtechbot`。
+建議用 `sudo apt install ./woowtechbot-*.deb`（檔名前面要有 `./`）：apt 會自動補上缺少的相依套件（例如 `libnotify4`、`libsecret-1-0`），再完成安裝設定。若改用 `sudo dpkg -i`，乾淨的 Ubuntu 常會因為缺相依套件停在「未設定」，要再執行 `sudo apt-get install -f` 補齊相依並完成設定。安裝後從應用程式選單開啟 **woowtechbot**，或在終端機執行 `woowtechbot`。移除：`sudo apt remove woowtechbot`。
 
 **AppImage（免安裝）**
 

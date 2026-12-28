@@ -1,0 +1,228 @@
+diff --git a/scripts/linux-after-install.test.mjs b/scripts/linux-after-install.test.mjs
+index a921c3dcd81791c4ebb4f4f69a289b197c54afb5..ae9700c9310c237c8607bc365783372db21fc9e1 100644
+--- a/scripts/linux-after-install.test.mjs
++++ b/scripts/linux-after-install.test.mjs
+@@ -11,7 +11,7 @@ const removeHook = path.join(root, "build", "linux-after-remove.sh");
+ const browserPolicy = path.join(root, "build", "linux-openmausbot-browser.apparmor");
+ const temporaryDirectories = [];
+ 
+-function fixture(arch = "x64") {
++function fixture(arch = "x64", chromeArch = arch) {
+   const appRoot = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "omb-deb-upgrade-"));
+   temporaryDirectories.push(appRoot);
+   const resources = path.join(appRoot, "resources");
+@@ -26,12 +26,12 @@ function fixture(arch = "x64") {
+   }
+   const binary = Buffer.alloc(20);
+   binary.writeUInt16LE(arch === "arm64" ? 183 : 62, 18);
+-  fs.writeFileSync(path.join(appRoot, "openmausbot"), binary);
++  fs.writeFileSync(path.join(appRoot, "woowtechbot"), binary);
+   const chromiumSandbox = path.join(appRoot, "chrome-sandbox");
+   fs.writeFileSync(chromiumSandbox, "fixture", { mode: 0o664 });
+   fs.chmodSync(chromiumSandbox, 0o664);
+   const browserRoot = path.join(resources, "browser-engine");
+-  const chromeRoot = path.join(browserRoot, "chrome", arch === "arm64" ? "chrome-headless-shell-linux-arm64" : "chrome-headless-shell-linux64");
++  const chromeRoot = path.join(browserRoot, "chrome", chromeArch === "arm64" ? "chrome-headless-shell-linux-arm64" : "chrome-headless-shell-linux64");
+   fs.mkdirSync(chromeRoot, { recursive: true });
+   for (const directory of [browserRoot, path.dirname(chromeRoot), chromeRoot]) fs.chmodSync(directory, 0o775);
+   fs.writeFileSync(path.join(browserRoot, "agent-browser"), "fixture", { mode: 0o664 });
+@@ -39,7 +39,7 @@ function fixture(arch = "x64") {
+   fs.writeFileSync(path.join(chromeRoot, "chrome_crashpad_handler"), "fixture", { mode: 0o775 });
+   fs.chmodSync(path.join(chromeRoot, "chrome_crashpad_handler"), 0o775);
+   fs.writeFileSync(path.join(chromeRoot, "icudtl.dat"), "fixture", { mode: 0o664 });
+-  fs.copyFileSync(browserPolicy, path.join(resources, "openmausbot-browser.apparmor"));
++  fs.copyFileSync(browserPolicy, path.join(resources, "woowtechbot-browser.apparmor"));
+   const systemRoot = path.join(appRoot, "test-system");
+   const apparmorDir = path.join(systemRoot, "apparmor.d");
+   // Model the primary target host: Ubuntu 24.04 with the AppArmor 4 ABI.
+@@ -52,7 +52,7 @@ function fixture(arch = "x64") {
+   const apparmorStatus = path.join(systemRoot, "apparmor_status");
+   fs.writeFileSync(apparmorStatus, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+   fs.writeFileSync(path.join(systemRoot, "apparmor_restrict_unprivileged_userns"), "1\n");
+-  fs.writeFileSync(path.join(systemRoot, "apparmor-profiles"), "openmausbot-browser (unconfined)\n");
++  fs.writeFileSync(path.join(systemRoot, "apparmor-profiles"), "woowtechbot-browser (unconfined)\n");
+   return { appRoot, resources, cuaRoot, chromiumSandbox, browserRoot, chromeRoot, systemRoot, apparmorDir, parser, apparmorStatus };
+ }
+ 
+@@ -79,7 +79,7 @@ afterEach(() => {
+ describe("Linux DEB sandbox policy", () => {
+   it("allows user namespaces only for the exact installed browser executable", () => {
+     const policy = fs.readFileSync(browserPolicy, "utf8").replace(/^\s*#.*$/gm, "");
+-    expect(policy).toContain("profile openmausbot-browser /opt/OpenMausBot/resources/browser-engine/chrome/chrome-headless-shell-linux{64,-arm64}/chrome-headless-shell flags=(unconfined)");
++    expect(policy).toContain("profile woowtechbot-browser /opt/woowtechbot/resources/browser-engine/chrome/chrome-headless-shell-linux{64,-arm64}/chrome-headless-shell flags=(unconfined)");
+     expect(policy).toContain("userns,");
+     expect(policy).not.toMatch(/\*|@\{HOME\}|\/home\/|\/tmp\//);
+   });
+@@ -92,7 +92,35 @@ describe("Linux DEB sandbox policy", () => {
+   });
+ });
+ 
++describe.skipIf(process.platform !== "linux")("Linux x64 install hook", () => {
++  it("installs the linux64 browser engine and the x64 computer-use tools", () => {
++    const { appRoot, cuaRoot, chromiumSandbox, browserRoot, chromeRoot, apparmorDir } = fixture("x64");
++    const result = runHook(appRoot);
++    expect(result.status, result.stderr).toBe(0);
++    expect(path.basename(chromeRoot)).toBe("chrome-headless-shell-linux64");
++    expect(fs.lstatSync(path.join(chromeRoot, "chrome-headless-shell")).mode & 0o777).toBe(0o755);
++    expect(fs.lstatSync(path.join(cuaRoot, "cua-driver")).mode & 0o777).toBe(0o755);
++    expect(fs.lstatSync(chromiumSandbox).mode & 0o7777).toBe(0o4755);
++    expect(fs.lstatSync(path.join(browserRoot, "agent-browser")).mode & 0o777).toBe(0o755);
++    expect(fs.existsSync(path.join(apparmorDir, "woowtechbot-browser"))).toBe(true);
++  });
++
++  it("fails on an x64 machine that only has the arm64 browser engine", () => {
++    const { appRoot } = fixture("x64", "arm64");
++    const result = runHook(appRoot);
++    expect(result.status).not.toBe(0);
++    expect(result.stderr).toContain("missing or unsafe");
++  });
++});
++
+ describe.skipIf(process.platform !== "linux")("Linux arm64 install hook", () => {
++  it("fails on an arm64 machine that only has the linux64 browser engine", () => {
++    const { appRoot } = fixture("arm64", "x64");
++    const result = runHook(appRoot);
++    expect(result.status).not.toBe(0);
++    expect(result.stderr).toContain("missing or unsafe");
++  });
++
+   it("installs without CUA while retaining Chromium and AppArmor setup", () => {
+     const { appRoot, chromiumSandbox, browserRoot, chromeRoot, apparmorDir } = fixture("arm64");
+     const result = runHook(appRoot);
+@@ -102,7 +130,7 @@ describe.skipIf(process.platform !== "linux")("Linux arm64 install hook", () =>
+     expect(fs.lstatSync(path.join(browserRoot, "agent-browser")).mode & 0o777).toBe(0o755);
+     expect(path.basename(chromeRoot)).toBe("chrome-headless-shell-linux-arm64");
+     expect(fs.lstatSync(path.join(chromeRoot, "chrome-headless-shell")).mode & 0o777).toBe(0o755);
+-    expect(fs.existsSync(path.join(apparmorDir, "openmausbot-browser"))).toBe(true);
++    expect(fs.existsSync(path.join(apparmorDir, "woowtechbot-browser"))).toBe(true);
+   });
+ });
+ 
+@@ -114,7 +142,7 @@ describe.skipIf(process.platform !== "linux")("Linux DEB upgrade hook", () => {
+     fs.writeFileSync(parser, "#!/bin/sh\nexit 42\n", { mode: 0o755 });
+     const result = runHook(appRoot);
+     expect(result.status).toBe(0);
+-    expect(fs.existsSync(path.join(apparmorDir, "openmausbot-browser"))).toBe(false);
++    expect(fs.existsSync(path.join(apparmorDir, "woowtechbot-browser"))).toBe(false);
+   });
+   it("skips the optional policy on an unrestricted host without the AppArmor 4 ABI", () => {
+     const { appRoot, systemRoot, parser, apparmorDir } = fixture();
+@@ -126,7 +154,7 @@ describe.skipIf(process.platform !== "linux")("Linux DEB upgrade hook", () => {
+     const result = runHook(appRoot);
+     expect(result.status, result.stderr).toBe(0);
+     expect(result.stdout).not.toContain("profile operation");
+-    expect(fs.existsSync(path.join(apparmorDir, "openmausbot-browser"))).toBe(false);
++    expect(fs.existsSync(path.join(apparmorDir, "woowtechbot-browser"))).toBe(false);
+   });
+   it("repairs legacy directory and executable modes idempotently", () => {
+     const { appRoot, resources, cuaRoot, chromiumSandbox, browserRoot, chromeRoot, apparmorDir } = fixture();
+@@ -145,8 +173,8 @@ describe.skipIf(process.platform !== "linux")("Linux DEB upgrade hook", () => {
+         expect(fs.lstatSync(executable).mode & 0o7777).toBe(0o755);
+       }
+       expect(fs.lstatSync(path.join(chromeRoot, "icudtl.dat")).mode & 0o777).toBe(0o644);
+-      expect(fs.readFileSync(path.join(apparmorDir, "openmausbot-browser"), "utf8")).toBe(fs.readFileSync(browserPolicy, "utf8"));
+-      expect(result.stdout).toContain(`profile operation: -r ${apparmorDir}/openmausbot-browser`);
++      expect(fs.readFileSync(path.join(apparmorDir, "woowtechbot-browser"), "utf8")).toBe(fs.readFileSync(browserPolicy, "utf8"));
++      expect(result.stdout).toContain(`profile operation: -r ${apparmorDir}/woowtechbot-browser`);
+     }
+   });
+ 
+@@ -263,7 +291,7 @@ describe.skipIf(process.platform !== "linux")("Linux DEB upgrade hook", () => {
+     const result = runHook(appRoot);
+     expect(result.status, result.stderr).toBe(0);
+     expect(result.stdout).not.toContain("profile operation");
+-    expect(fs.readFileSync(path.join(apparmorDir, "openmausbot-browser"), "utf8")).toBe(fs.readFileSync(browserPolicy, "utf8"));
++    expect(fs.readFileSync(path.join(apparmorDir, "woowtechbot-browser"), "utf8")).toBe(fs.readFileSync(browserPolicy, "utf8"));
+   });
+ 
+   it("does not claim sandbox setup when restriction is active but AppArmor is unavailable", () => {
+@@ -285,7 +313,7 @@ describe.skipIf(process.platform !== "linux")("Linux DEB upgrade hook", () => {
+     expect(result.status, result.stderr).toBe(0);
+     expect(result.stderr).toContain("AppArmor belongs to this container's host");
+     expect(result.stdout).not.toContain("profile operation");
+-    expect(fs.readFileSync(path.join(apparmorDir, "openmausbot-browser"), "utf8")).toBe(fs.readFileSync(browserPolicy, "utf8"));
++    expect(fs.readFileSync(path.join(apparmorDir, "woowtechbot-browser"), "utf8")).toBe(fs.readFileSync(browserPolicy, "utf8"));
+   });
+ 
+   it("still loads the policy in a container that has its own AppArmor", () => {
+@@ -293,7 +321,7 @@ describe.skipIf(process.platform !== "linux")("Linux DEB upgrade hook", () => {
+     fs.writeFileSync(path.join(systemRoot, "container"), "lxc\n");
+     const result = runHook(appRoot);
+     expect(result.status, result.stderr).toBe(0);
+-    expect(result.stdout).toContain(`profile operation: -r ${apparmorDir}/openmausbot-browser`);
++    expect(result.stdout).toContain(`profile operation: -r ${apparmorDir}/woowtechbot-browser`);
+   });
+ 
+   it("still fails closed in a container whose host restricts namespaces but that lacks AppArmor tools", () => {
+@@ -309,7 +337,7 @@ describe.skipIf(process.platform !== "linux")("Linux DEB upgrade hook", () => {
+     const { appRoot, apparmorDir } = fixture();
+     const external = path.join(appRoot, "external-policy");
+     fs.writeFileSync(external, "outside");
+-    fs.symlinkSync(external, path.join(apparmorDir, "openmausbot-browser"));
++    fs.symlinkSync(external, path.join(apparmorDir, "woowtechbot-browser"));
+     const result = runHook(appRoot);
+     expect(result.status).not.toBe(0);
+     expect(result.stderr).toContain("profile target is unsafe");
+@@ -319,7 +347,7 @@ describe.skipIf(process.platform !== "linux")("Linux DEB upgrade hook", () => {
+   it("keeps the profile on upgrade and removes only its own policy on uninstall", () => {
+     const { appRoot, apparmorDir } = fixture();
+     expect(runHook(appRoot).status).toBe(0);
+-    const profile = path.join(apparmorDir, "openmausbot-browser");
++    const profile = path.join(apparmorDir, "woowtechbot-browser");
+     const unrelated = path.join(apparmorDir, "another-app");
+     fs.writeFileSync(unrelated, "unrelated policy");
+     expect(runRemoveHook(appRoot, "upgrade").status).toBe(0);
+@@ -335,7 +363,7 @@ describe.skipIf(process.platform !== "linux")("Linux DEB upgrade hook", () => {
+   it("treats pacman's post_remove, which passes the old version, as an uninstall", () => {
+     const { appRoot, apparmorDir } = fixture();
+     expect(runHook(appRoot).status).toBe(0);
+-    const profile = path.join(apparmorDir, "openmausbot-browser");
++    const profile = path.join(apparmorDir, "woowtechbot-browser");
+     const removed = runRemoveHook(appRoot, "0.1.149-1");
+     expect(removed.status, removed.stderr).toBe(0);
+     expect(fs.existsSync(profile)).toBe(false);
+@@ -344,7 +372,7 @@ describe.skipIf(process.platform !== "linux")("Linux DEB upgrade hook", () => {
+   it("keeps the profile through an rpm upgrade and removes it when rpm erases the package", () => {
+     const { appRoot, apparmorDir } = fixture();
+     expect(runHook(appRoot).status).toBe(0);
+-    const profile = path.join(apparmorDir, "openmausbot-browser");
++    const profile = path.join(apparmorDir, "woowtechbot-browser");
+     for (const remaining of ["1", "2", "100"]) {
+       const upgraded = runRemoveHook(appRoot, remaining);
+       expect(upgraded.status, upgraded.stderr).toBe(0);
+@@ -364,7 +392,7 @@ describe.skipIf(process.platform !== "linux")("Linux DEB upgrade hook", () => {
+     const result = runRemoveHook(appRoot);
+     expect(result.status).toBe(0);
+     expect(result.stdout).not.toContain("profile operation");
+-    expect(fs.existsSync(path.join(apparmorDir, "openmausbot-browser"))).toBe(false);
++    expect(fs.existsSync(path.join(apparmorDir, "woowtechbot-browser"))).toBe(false);
+   });
+ 
+   it("removes staged policy without kernel operations when AppArmor is disabled", () => {
+@@ -375,7 +403,7 @@ describe.skipIf(process.platform !== "linux")("Linux DEB upgrade hook", () => {
+     const result = runRemoveHook(appRoot);
+     expect(result.status, result.stderr).toBe(0);
+     expect(result.stdout).not.toContain("profile operation");
+-    expect(fs.existsSync(path.join(apparmorDir, "openmausbot-browser"))).toBe(false);
++    expect(fs.existsSync(path.join(apparmorDir, "woowtechbot-browser"))).toBe(false);
+   });
+ 
+   it("keeps the exact policy available for repair if the kernel refuses to unload it", () => {
+@@ -385,7 +413,7 @@ describe.skipIf(process.platform !== "linux")("Linux DEB upgrade hook", () => {
+     const result = runRemoveHook(appRoot);
+     expect(result.status).not.toBe(0);
+     expect(result.stderr).toContain("could not unload");
+-    expect(fs.existsSync(path.join(apparmorDir, "openmausbot-browser"))).toBe(true);
++    expect(fs.existsSync(path.join(apparmorDir, "woowtechbot-browser"))).toBe(true);
+   });
+ 
+   it("does not delete a loaded policy when its AppArmor parser is missing", () => {
+@@ -395,7 +423,7 @@ describe.skipIf(process.platform !== "linux")("Linux DEB upgrade hook", () => {
+     const result = runRemoveHook(appRoot);
+     expect(result.status).not.toBe(0);
+     expect(result.stderr).toContain("needs apparmor_parser to unload");
+-    expect(fs.existsSync(path.join(apparmorDir, "openmausbot-browser"))).toBe(true);
++    expect(fs.existsSync(path.join(apparmorDir, "woowtechbot-browser"))).toBe(true);
+   });
+ 
+   it("rejects a test override outside the private temporary root", () => {
