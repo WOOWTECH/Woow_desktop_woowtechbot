@@ -101,6 +101,14 @@ jobs:
         run: >-
           corepack pnpm exec vitest run --maxWorkers=2
           src/components/bot-settings/LineCard server/line.test server/line-channel-host
+      # The shared sign-in guidance patch (0048): the pair page's no-code hint (the desktop app keeps "app"/"reopen"; other
+      # servers get "admin"), the browserNotSignedIn text, and every language catalog with its recorded source hashes.
+      - name: vitest the pair page and sign-in errors, and check the language catalogs (shared patch 0048)
+        working-directory: ${{ runner.temp }}/src
+        timeout-minutes: 10
+        run: |
+          corepack pnpm exec vitest run --maxWorkers=2 src/pair/ server/user-errors server/request-auth src/lib/session
+          node scripts/generate-locale.mjs --check
       # Upstream's packaging-script tests, among them the deb post-install hook test (patch 0047 points it at the
       # woowtechbot names and runs the hook on an x64 and on an arm64 fixture).
       - name: vitest scripts/*.test.mjs (packaging scripts, the deb install hook on x64 and arm64 fixtures)

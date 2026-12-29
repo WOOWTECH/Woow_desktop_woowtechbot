@@ -11,6 +11,6 @@
     "0046-desktop-arm64-deb-browser.patch": "9bc87c6778fe6341d2f3fa98860a42563b552121a85b0e7833dd3c7fd833409e",
     "0047-desktop-linux-hook-tests.patch": "b08ac40a6b6205d69ed573977148749fed76317f69db3f5fd1b5fefa98660412"
   },
-  "desktop_tree": "aa474b36af4453c3de7d4d3d8bcdf825ffb4ebf8",
+  "desktop_tree": "67c602ad518d282a44ca3a0df4407d3f48f09fa6",
   "notes": "desktop_tree is the Git tree of the upstream release without enterprise/ after every patch in patches/series; scripts/prepare-source.sh checks it."
 }
