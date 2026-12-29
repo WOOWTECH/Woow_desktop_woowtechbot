@@ -1,3 +1,27 @@
+diff --git a/scripts/ci-scope.mjs b/scripts/ci-scope.mjs
+index f03ba34d7b0da90d3bc4e48611bc6efc74f29e86..ea38a1b7eeeae5fa82eb9e9ffeca15e207d4d6c0 100644
+--- a/scripts/ci-scope.mjs
++++ b/scripts/ci-scope.mjs
+@@ -218,6 +218,7 @@ export const VITEST_SUBSETS = {
+       "server/post-to-room.test.ts",
+       "server/teammate-lines.test.ts",
+       "server/thread-scaling.test.ts",
++      "server/user-errors.test.ts",
+       "server/chat-notices.test.ts",
+       "server/recall-disclosure.test.ts",
+       "server/routine-cron-text.test.ts",
+diff --git a/scripts/ci-scope.test.ts b/scripts/ci-scope.test.ts
+index a0c96161deb15311a12f7a5f2ae784cc26c8ddfa..4d50fac70399a3e149d2a79739d4f643a16ad558 100644
+--- a/scripts/ci-scope.test.ts
++++ b/scripts/ci-scope.test.ts
+@@ -539,6 +539,7 @@ describe("CI outputs", () => {
+       "server/post-to-room.test.ts",
+       "server/teammate-lines.test.ts",
+       "server/thread-scaling.test.ts",
++      "server/user-errors.test.ts",
+       "server/chat-notices.test.ts",
+       "server/recall-disclosure.test.ts",
+       "server/routine-cron-text.test.ts",
 diff --git a/server/user-errors.test.ts b/server/user-errors.test.ts
 index 715b3871de7f79752d5bf26e0355f55cc38861c9..84cf42dd9472fbeba0f241955cd1bd768eae698d 100644
 --- a/server/user-errors.test.ts
@@ -78,7 +102,7 @@ index b7acc1e358a554defa94b9409052940de7ffc0e3..ff87a437a82b0cd5abf580e8b7c8a0fd
    "serverError.auth.sessionRevoked": "nicht autorisiert: Diese Sitzung ist abgelaufen oder wurde widerrufen",
    "serverError.auth.crossOrigin": "verboten: Cross-Origin-Anfrage",
 diff --git a/src/locales/en.json b/src/locales/en.json
-index 3477d7118df3e8c446d80b8244ae72a6a2acc9a2..8bbe757e935796cba2df45e956d4241b97b8e2fc 100644
+index 80d65ec9dde23f3ee5e2a18263ae7f584318b59e..e40f3be05c7133d0f1f0f4b94c9fa90c889c576f 100644
 --- a/src/locales/en.json
 +++ b/src/locales/en.json
 @@ -11184,6 +11184,7 @@
@@ -561,7 +585,7 @@ index 9dc8f831afc29f05d9de8d590888e7ca73f99fd6..17eaa623000dae31a5bf4cd2ea7938bd
    "serverError.auth.sessionRevoked": "chưa được phép: phiên này đã hết hạn hoặc bị thu hồi; ghép nối lại thiết bị này",
    "serverError.auth.crossOrigin": "bị cấm: yêu cầu khác nguồn",
 diff --git a/src/locales/zh-tw.json b/src/locales/zh-tw.json
-index 55115adac026e3410765f73326eb4dc177ebb535..29bcaeaf7ac4fdb19888e9d310fafe1a7342172c 100644
+index a1fa4a9984918cbdfb1c85d7e3cf06cf1f64641e..c9d1ac8459ffd370a1b8800d33620fb47b4f6118 100644
 --- a/src/locales/zh-tw.json
 +++ b/src/locales/zh-tw.json
 @@ -11368,7 +11368,7 @@

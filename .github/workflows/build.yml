@@ -94,13 +94,15 @@ jobs:
           electron/ src/components/AboutDialog src/lib/app-links src/components/onboarding/WelcomeFlow
           src/components/settings/pages/DevicesPage src/components/devices src/components/UpdateIndicator
           src/components/settings/SettingsPageHeader src/components/settings/SettingsNav
-      # The shared LINE patch (0039): the card, and the channel without a public https address (what the desktop app has).
-      - name: vitest the LINE card and channel (shared patch 0039)
+      # The shared LINE patches (0039, 0049): the card, the channel without a public https address (what the desktop app
+      # has), the LINE host (approvals and questions refused on the spot) and the LINE captions in the chat view.
+      - name: vitest the LINE card and channel (shared patches 0039 and 0049)
         working-directory: ${{ runner.temp }}/src
         timeout-minutes: 10
         run: >-
           corepack pnpm exec vitest run --maxWorkers=2
-          src/components/bot-settings/LineCard server/line.test server/line-channel-host
+          src/components/bot-settings/LineCard server/line.test server/line-channel-host server/host/line-host
+          src/components/ChatView.line-caption src/components/RichMessageRow
       # The shared sign-in guidance patch (0048): the pair page's no-code hint (the desktop app keeps "app"/"reopen"; other
       # servers get "admin"), the browserNotSignedIn text, and every language catalog with its recorded source hashes.
       - name: vitest the pair page and sign-in errors, and check the language catalogs (shared patch 0048)
