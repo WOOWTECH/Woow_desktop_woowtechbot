@@ -94,6 +94,13 @@ jobs:
           electron/ src/components/AboutDialog src/lib/app-links src/components/onboarding/WelcomeFlow
           src/components/settings/pages/DevicesPage src/components/devices src/components/UpdateIndicator
           src/components/settings/SettingsPageHeader src/components/settings/SettingsNav
+      # The shared LINE patch (0039): the card, and the channel without a public https address (what the desktop app has).
+      - name: vitest the LINE card and channel (shared patch 0039)
+        working-directory: ${{ runner.temp }}/src
+        timeout-minutes: 10
+        run: >-
+          corepack pnpm exec vitest run --maxWorkers=2
+          src/components/bot-settings/LineCard server/line.test server/line-channel-host
       # Upstream's packaging-script tests, among them the deb post-install hook test (patch 0047 points it at the
       # woowtechbot names and runs the hook on an x64 and on an arm64 fixture).
       - name: vitest scripts/*.test.mjs (packaging scripts, the deb install hook on x64 and arm64 fixtures)
