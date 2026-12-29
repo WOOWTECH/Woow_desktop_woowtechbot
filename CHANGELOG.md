@@ -2,6 +2,14 @@
 
 woowtechbot 桌面版以 OpenMausBot 為基礎。每一版列出所用的上游版本（`core.lock.json`）。
 
+## 0.1.9
+
+同樣基於 OpenMausBot v0.1.219，共用補丁加上 0039（LINE 官方帳號），與 woowtechbot HA 外掛 0.1.10 使用同一份 0039。
+
+- 機器人設定的「存取」多了 LINE 卡片：填入 LINE 官方帳號的 Channel ID 與 Channel secret，客人在 LINE 傳的訊息由機器人回答，每位客人各有自己的對話，機器人讀不到你的檔案、也不能使用你的應用程式或執行指令。
+- LINE 要把客人的訊息送到一個公開的 https 網址。桌面版預設只在這台電腦上收訊息（`http://127.0.0.1`），所以卡片會寫「這台伺服器沒有公開的 https 網址，LINE 連不進來。」；按「連線」會在連到 LINE 之前就停下，不會改動官方帳號原本的 Webhook 設定。要讓機器人在 LINE 回答客人，請用伺服器版（HA 外掛、Podman、PaaS）。
+- 版本號改為 0.1.9；其他功能與 0.1.8 相同。
+
 ## 0.1.8
 
 第一個桌面版，基於 OpenMausBot v0.1.219（commit 134287231845c07d3a8129e413a1346f06d968f6），與 woowtechbot 伺服器版 0.1.8 使用同一組共用補丁。

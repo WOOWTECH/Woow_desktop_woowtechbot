@@ -5,6 +5,8 @@
 0032-rich-file-generation-and-previews.patch
 0037-workspace-cli-temp.patch
 0038-message-download-sandbox.patch
+0039-line-channel.patch
+0048-signin-guidance.patch
 0040-desktop-brand-packaging.patch
 0041-desktop-electron-names.patch
 0042-desktop-hide-cloud-card.patch
