@@ -86,6 +86,7 @@ woowtechbot 有四種形式，介面、繁體中文翻譯與功能來自同一�
 - 讀取 PDF 附件要有 `/usr/bin/pdftotext`（Ubuntu：`sudo apt install poppler-utils`），讀取 Excel（.xlsx）附件要用電腦上的 Python 3 與 openpyxl（Ubuntu：`sudo apt install python3-openpyxl`），兩者都要 `/usr/bin/prlimit`（Ubuntu 內建）。Mac 沒有 `/usr/bin/prlimit`，所以 Mac 版只讀 CSV、TSV、TXT、MD、JSON 等文字附件。缺讀取器時，機器人的工具說明只列這台電腦讀得到的格式，並直接說明讀不了 PDF 或 XLSX，不會猜內容。
 - 「產生檔案」（generate_file，讓機器人直接做出 Word、PowerPoint、PDF、影片等）需要伺服器映像內建的轉檔工具，桌面版沒有附，所以機器人的工具清單裡沒有這項工具；要這個功能請用伺服器版。把電腦上已有的檔案傳給你（attach_file）不受影響。
 - 自架伺服器的配對頁在手機瀏覽器上會顯示「在 MausBot 應用程式中開啟」，連結是 `openmausbot://`，開的是上游的 MausBot 手機 App，不是這個桌面版。桌面版要連自架伺服器，請用 **設定 → 這個應用程式 → 你的電腦 → 連線到另一台電腦**，貼上伺服器顯示的連結，或輸入它的位址和配對碼。
+- 機器人設定裡的 LINE 卡片需要一個 LINE 連得到的公開 https 網址。桌面版只在這台電腦上收訊息，所以卡片會顯示「這台伺服器沒有公開的 https 網址，LINE 連不進來。」，按「連線」不會連到 LINE。要讓機器人在 LINE 回答客人，請用伺服器版。
 - 在 Ubuntu 上，視窗沿用上游的桌面識別名稱（`com.openmausbot.app`，讓電腦操作功能認得自己的視窗），選單中顯示的名稱是 woowtechbot；deb 套件因此與上游的 `openmausbot` 套件互斥。
 
 ## 建置
@@ -98,7 +99,7 @@ scripts/build-desktop.sh ./src all-mac    # 在 Mac 上：兩種架構的 dmg �
 
 需要 Node.js 24、corepack（pnpm 版本由上游的 `package.json` 指定）與 git。
 
-- `core.lock.json`：上游版本與共用補丁（0006–0038，與伺服器版相同）的 sha256。
+- `core.lock.json`：上游版本與共用補丁（0006–0039，與伺服器版相同）的 sha256。
 - `desktop.lock.json`：桌面版的版本號、桌面專用補丁（0040 起）的 sha256，以及套完所有補丁後應得到的原始碼樹。
 - `branding/`：與伺服器版共用的品牌化工具（語言檔與介面文字、網頁圖示）；`branding/rebrand-electron.mjs` 產生 0041 的桌面程式文字。
 
