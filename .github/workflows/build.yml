@@ -103,9 +103,9 @@ jobs:
           corepack pnpm exec vitest run --maxWorkers=2
           src/components/bot-settings/LineCard server/line.test server/line-channel-host server/host/line-host
           src/components/ChatView.line-caption src/components/RichMessageRow
-      # The shared sign-in guidance patch (0048): the pair page's no-code hint (the desktop app keeps "app"/"reopen"; other
+      # The shared sign-in guidance patch (0050, was 0048): the pair page's no-code hint (the desktop app keeps "app"/"reopen"; other
       # servers get "admin"), the browserNotSignedIn text, and every language catalog with its recorded source hashes.
-      - name: vitest the pair page and sign-in errors, and check the language catalogs (shared patch 0048)
+      - name: vitest the pair page and sign-in errors, and check the language catalogs (shared patch 0050)
         working-directory: ${{ runner.temp }}/src
         timeout-minutes: 10
         run: |

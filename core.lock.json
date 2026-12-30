@@ -2,7 +2,7 @@
   "upstream_version": "0.1.219",
   "upstream_commit": "134287231845c07d3a8129e413a1346f06d968f6",
   "port_base_commit": "8272d0db8a60989348767f5546c5df16beae98b3",
-  "port_commit": "3d59cb000cec7f330cd983ac2800acfaa21601ac",
+  "port_commit": "6edc59c8481f3402402f2a30476c1ccbfb535c31",
   "port_tree": "277a06db137d1c1e7ebae3a5574dd5972c91df0a",
   "port_listing_sha256": "e28f1885cd305d1d826f91479cff507eb8a236b593e062a3565feaf3d360718d",
   "patches": {
@@ -15,7 +15,7 @@
     "0038-message-download-sandbox.patch": "6a33b88fa89b0758569d2653e1042cb55ae24a6f77543a358e1087b860453d93",
     "0039-line-channel.patch": "5cc4fad7b6e97470833dbe42bd06c160a57ad499449c9d32423da3cd744a4d85",
     "0049-line-channel-fixes.patch": "3b2baa25695bf0487bd016b26a878707fa91baf5800abcd1528ef4c3dcc6a5a6",
-    "0048-signin-guidance.patch": "d41791d5f0f3c94fca2526418bb6277f20cb4b3d4769a6583eb1153a32131873"
+    "0050-signin-guidance.patch": "d41791d5f0f3c94fca2526418bb6277f20cb4b3d4769a6583eb1153a32131873"
   },
   "upstream_repository": "https://github.com/milind-soni/OpenMausBot.git"
 }
