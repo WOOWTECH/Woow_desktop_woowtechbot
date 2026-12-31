@@ -1,5 +1,5 @@
 {
-  "desktop_version": "0.1.8",
+  "desktop_version": "0.1.9",
   "core_version": "0.1.219",
   "patches": {
     "0040-desktop-brand-packaging.patch": "ba9dcee41fc0d0de0816873d3c3e2285a55bfdc523e8bef45bb74c0fb6515d58",
@@ -11,6 +11,6 @@
     "0046-desktop-arm64-deb-browser.patch": "9bc87c6778fe6341d2f3fa98860a42563b552121a85b0e7833dd3c7fd833409e",
     "0047-desktop-linux-hook-tests.patch": "b08ac40a6b6205d69ed573977148749fed76317f69db3f5fd1b5fefa98660412"
   },
-  "desktop_tree": "0147782f5d58c17713e632060c97aad41f3f521b",
+  "desktop_tree": "3cd273f20988ba458312703738c9c8b5a6aaebcd",
   "notes": "desktop_tree is the Git tree of the upstream release without enterprise/ after every patch in patches/series; scripts/prepare-source.sh checks it."
 }

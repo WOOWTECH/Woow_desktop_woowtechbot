@@ -94,6 +94,44 @@ jobs:
           electron/ src/components/AboutDialog src/lib/app-links src/components/onboarding/WelcomeFlow
           src/components/settings/pages/DevicesPage src/components/devices src/components/UpdateIndicator
           src/components/settings/SettingsPageHeader src/components/settings/SettingsNav
+      # The shared LINE patches (0039, 0049): the card, the channel without a public https address (what the desktop app
+      # has), the LINE host (approvals and questions refused on the spot) and the LINE captions in the chat view.
+      - name: vitest the LINE card and channel (shared patches 0039 and 0049)
+        working-directory: ${{ runner.temp }}/src
+        timeout-minutes: 10
+        run: >-
+          corepack pnpm exec vitest run --maxWorkers=2
+          src/components/bot-settings/LineCard server/line.test server/line-channel-host server/host/line-host
+          src/components/ChatView.line-caption src/components/RichMessageRow
+      # The shared guest-turn confinement patch (0051): a LINE guest's turn loads none of the owner's Codex/Claude MCP
+      # servers, hooks, skills or memory, and the LINE records are ready before the channel starts. Unit tests only; the
+      # *.e2e.test.ts files boot a full server and run in the server editions' CI.
+      - name: vitest the guest-turn confinement (shared patch 0051)
+        working-directory: ${{ runner.temp }}/src
+        timeout-minutes: 10
+        run: >-
+          corepack pnpm exec vitest run --maxWorkers=2
+          server/drivers/claude-turns server/drivers/codex-guest server/drivers/codex-turns server/imported-skills
+          server/native-skill-choices server/host/line-host
+      # The shared customer-turn answers patch (0052): on a customer's turn the chat-completions engines keep an ordinary
+      # reply, deliver a text answer after a failed or refused call, and never send the model's reasoning as the answer.
+      # Unit tests only; the LINE *.e2e.test.ts files boot a full server and run in the server editions' CI.
+      - name: vitest the customer-turn answers (shared patch 0052)
+        working-directory: ${{ runner.temp }}/src
+        timeout-minutes: 10
+        run: >-
+          corepack pnpm exec vitest run --maxWorkers=2
+          server/drivers/openai-chat-confined server/drivers/openai-chat-tools
+      # The shared sign-in guidance patch (0053, after 0052; replaces the earlier 0052/0050 sign-in guidance): the pair
+      # page's no-code hint (the desktop app keeps "app"/"reopen"; other servers get "admin"), the browserNotSignedIn text
+      # (pairing code first, email only as "if this server sends sign-in emails"), email sign-in offered only where a code
+      # can be mailed (server/account-signin), and every language catalog with its recorded source hashes.
+      - name: vitest the pair page and sign-in errors, and check the language catalogs (shared patch 0053)
+        working-directory: ${{ runner.temp }}/src
+        timeout-minutes: 10
+        run: |
+          corepack pnpm exec vitest run --maxWorkers=2 src/pair/ server/user-errors server/request-auth src/lib/session server/account-signin
+          node scripts/generate-locale.mjs --check
       # Upstream's packaging-script tests, among them the deb post-install hook test (patch 0047 points it at the
       # woowtechbot names and runs the hook on an x64 and on an arm64 fixture).
       - name: vitest scripts/*.test.mjs (packaging scripts, the deb install hook on x64 and arm64 fixtures)
